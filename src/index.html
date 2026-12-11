@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <!-- WORLD_HEAD -->
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
+  <script defer src="vendor/vue.global.js"></script>
+  <!-- WORLD_SCRIPTS -->
+  <script defer src="relations.js"></script>
+  <script defer src="universe.js"></script>
+  <script defer src="filters.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<svg class="symbol-library" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs>
+  <!-- Lucide controls · see vendor/lucide-LICENSE.txt -->
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><line x1="4" y1="7" x2="13" y2="7"/><line x1="17" y1="7" x2="20" y2="7"/><circle cx="15" cy="7" r="2"/><line x1="4" y1="17" x2="7" y2="17"/><line x1="11" y1="17" x2="20" y2="17"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+  <symbol id="i-all" viewBox="0 0 24 24"><path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8"/></symbol>
+</defs></svg>
+<div id="app" v-cloak>
+  <main class="universe-shell" :class="{inspecting:edge||focus||group!==null}" :aria-label="atlas.setting+' universe explorer'">
+    <canvas id="universe" ref="canvas" tabindex="0" :aria-label="atlas.setting+' character map. Use Find to explore with a keyboard.'"></canvas>
+    <div class="topcoat" aria-hidden="true"></div>
+    <div class="brand">
+      <!-- WORLD_BRAND -->
+      <div><h1>{{atlas.title}}</h1><p>{{era?chapters[era].short:(filterCount?"All eras":(rosterSize+' characters · '+atlas.allLabel))}}</p></div>
+    </div>
+    <nav class="utility glass" aria-label="Atlas tools">
+      <button class="search-launch" @click="openSearch()" :title="'Find a character or '+atlas.groupLabel.toLowerCase()" :aria-label="'Find a character or '+atlas.groupLabel.toLowerCase()"><svg aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span>Find</span></button>
+      <button ref="filterLauncher" class="filter-launch" @click="openFilters" aria-haspopup="dialog" :aria-label="'Filters'+(filterCount?' · '+filterCount+' active':'')" :title="filterStatus || 'Filters'" :data-on="Boolean(filterCount)"><svg aria-hidden="true" focusable="false"><use href="#i-filter"/></svg><span>Filters</span><b v-if="filterCount" class="filter-count">{{filterCount}}</b></button>
+      <button @click="openGuide" title="Atlas guide" aria-label="Atlas guide"><svg aria-hidden="true" focusable="false"><use href="#i-help"/></svg></button>
+      <button v-if="fullSupported" @click="toggleFullscreen" :aria-pressed="full" :aria-label="full?'Leave fullscreen':'Enter fullscreen'" :title="full?'Leave fullscreen':'Enter fullscreen'"><svg aria-hidden="true" focusable="false"><use :href="full?'#i-collapse':'#i-expand'"/></svg></button>
+    </nav>
+
+    <div v-if="filterCount" class="filter-indicator glass" aria-label="Active filters">
+      <button ref="filterReadout" class="indicator-readout" @click="openFilters" :title="filterStatus" :aria-label="'Edit active filters: '+filterStatus">
+        <b>{{visibleSummary}}</b>
+        <small>{{filterStatus}}</small>
+      </button>
+      <button class="indicator-reset" @click="clearFilters" title="Clear filters" aria-label="Clear all filters"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+
+    <transition name="inspector">
+      <aside class="inspector glass" ref="inspector" v-if="edge || focus || group!==null" :key="edge?.id || focus || ('d'+group)" aria-label="Selection details">
+        <button class="dismiss" @click="clearSelection" aria-label="Close selection" title="Close selection"><svg aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
+        <template v-if="edge">
+          <div class="inset">
+            <div class="eyeline">Relationship</div><h2>{{edge.label}}</h2>
+            <div class="endpoints"><button @click="selectPerson(edge.source)">{{edge.source}}</button><span>{{edge.mutual?'↔':'→'}}</span><button @click="selectPerson(edge.target)">{{edge.target}}</button></div>
+            <details class="fold"><summary>{{edge.records.length}} indexed {{edge.records.length===1?'record':'records'}}<svg aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+              <div class="row-scroll"><section v-for="e in edge.records" class="fact"><button v-if="recordStop(e)" class="timestamp" @click="goToStop(recordStop(e))">{{chapters[+e[2]].short}} · {{storyStops[recordStop(e)-1].title}}<span v-if="recordContext(e)">Period context</span></button><small v-else>{{chapters[+e[2]].short}}</small><p>{{e[0]}} · {{e[3]}} · {{e[1]}}</p></section></div>
+            </details>
+            <details v-if="pairHistory.length>1" class="fold"><summary>Through the eras<svg aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary><div class="row-scroll"><section class="fact" v-for="h in pairHistory"><button class="timestamp" @click="goToStop(h.index)">{{h.name}}</button><p v-for="e in h.events">{{e.source}} {{e.mutual?'↔':'→'}} {{e.target}} · {{e.label}}</p></section></div></details>
+          </div>
+        </template>
+        <template v-else-if="focus">
+          <div class="person-head">
+            <img v-if="portrait(focus)" :src="portrait(focus)" alt="" class="portrait">
+            <div><button class="group-link" :title="emblem(groupOf(focus)).caption" @click="selectGroup(groupOf(focus))"><group-emblem :group="groupOf(focus)"></group-emblem>{{groupName(groupOf(focus))}}</button><h2>{{focus}}</h2></div>
+          </div>
+          <div class="inset person-info"><p v-if="bio(focus)" class="bio">{{bio(focus)}}</p>
+            <details v-if="neighbors.length" class="fold"><summary>{{neighbors.length}} {{neighbors.length===1?'relationship':'relationships'}}<svg aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+              <div class="row-scroll"><div class="relation-row" v-for="l in neighbors"><button @click="selectPerson(l.n)">{{l.n}}</button><button @click="openEdge(l.edge)" :aria-label="'Read relationship with '+l.n+' · '+l.label">{{l.label}}</button></div></div></details>
+            <p class="empty" v-else>No indexed connections at this point. <button @click="goToStop(0)">See all eras</button></p>
+            <details class="fold" v-if="personHistory.length"><summary>Story moments<svg aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary><div class="row-scroll"><button class="roster-link timestamp" v-for="h in personHistory" @click="goToStop(h.index)">{{chapters[h.era].short}} · {{h.title}}</button></div></details>
+          </div>
+        </template>
+        <template v-else>
+          <div class="inset"><div class="eyeline">{{atlas.groupLabel}} roster</div><h2 class="group-heading"><group-emblem :group="group"></group-emblem><span>{{groupName(group)}}</span></h2>
+            <p class="group-industry">{{emblem(group).industry}}</p>
+            <details class="fold" v-if="groupRoster.length"><summary>{{groupRoster.length}} indexed {{groupRoster.length===1?'character':'characters'}}<svg aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+              <div class="row-scroll"><button class="roster-link" v-for="n in groupRoster" @click="selectPerson(n)">{{n}}</button></div></details>
+            <p v-else class="empty">No indexed characters in this era. <button @click="goToStop(0)">See all eras</button></p>
+          </div>
+        </template>
+        <button class="isolate-action" v-if="canIsolate" @click="isolateSelection"><svg aria-hidden="true"><use href="#i-filter"/></svg>{{edge?'Isolate this pair':'Isolate connections'}}</button>
+      </aside>
+    </transition>
+
+    <div class="map-tools glass" aria-label="Map controls">
+      <button v-if="trail.length" @click="back" title="Back to previous view" aria-label="Back to previous view"><svg aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button>
+      <button @click="zoom(1.35)" title="Zoom in" aria-label="Zoom in"><svg aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
+      <button @click="zoom(1/1.35)" title="Zoom out" aria-label="Zoom out"><svg aria-hidden="true" focusable="false"><use href="#i-minus"/></svg></button>
+      <button @click="fitAll" :title="'Show '+atlas.allLabel" :aria-label="'Show '+atlas.allLabel"><svg aria-hidden="true" focusable="false"><use href="#i-fit"/></svg></button>
+    </div>
+    <section class="chronology scrubber glass" aria-label="Story time">
+      <div class="transport">
+        <button class="play" @click="togglePlay" :aria-label="playing?'Pause timeline':'Play timeline'" :aria-pressed="playing"><svg aria-hidden="true" focusable="false"><use :href="playing?'#i-pause':'#i-play'"/></svg></button>
+        <div class="readout">
+          <div class="beat-location">
+            <span>{{storyStop?chapters[storyStop.era].short:'Chronology'}}</span>
+            <span class="beat-index" v-if="storyStop">{{String(currentBeat).padStart(2,'0')}} / {{String(storyStops.length).padStart(2,'0')}}</span>
+          </div>
+          <details class="beat-note" ref="beatNote" v-if="storyStop" :key="currentBeat">
+            <summary :title="storyStop.summary" @click="playing && togglePlay()"><strong>{{storyStop.title}}</strong><svg aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+            <div class="note-body glass"><strong>{{storyStop.title}}</strong><p>{{storyStop.summary}}</p>
+              <p v-if="storyStop.source" class="source-note">{{storyStop.source}}</p>
+              <a v-if="storyStop.sourceUrl" :href="storyStop.sourceUrl" target="_blank" rel="noopener">Read source</a>
+              <div v-if="beatEvents.some(e=>!e.context)" class="event-changes"><h3>Connections at this moment</h3>
+                <div class="event-tie" v-for="e in beatEvents.filter(e=>!e.context)">
+                  <button @click="$refs.beatNote.open=false;selectPerson(e.source)" :aria-label="'Explore '+e.source">{{e.source}}</button>
+                  <button @click="$refs.beatNote.open=false;openEdge(e.edge)" class="predicate" :aria-label="'Read relationship: '+e.label">{{e.mutual?'↔':'→'}} {{e.label}}</button>
+                  <button @click="$refs.beatNote.open=false;selectPerson(e.target)" :aria-label="'Explore '+e.target">{{e.target}}</button>
+                </div>
+              </div>
+              <details v-if="beatEvents.some(e=>e.context)" class="period-context"><summary>{{beatEvents.filter(e=>e.context).length}} period-context records <svg aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+                <div class="event-tie" v-for="e in beatEvents.filter(e=>e.context)">
+                  <button @click="$refs.beatNote.open=false;selectPerson(e.source)">{{e.source}}</button>
+                  <button @click="$refs.beatNote.open=false;openEdge(e.edge)" class="predicate">{{e.mutual?'↔':'→'}} {{e.label}}</button>
+                  <button @click="$refs.beatNote.open=false;selectPerson(e.target)">{{e.target}}</button>
+                </div>
+              </details>
+            </div>
+          </details><strong v-else>{{filterCount?'All eras':atlas.allLabel}}</strong>
+        </div>
+        <button v-if="currentBeat" class="restore-time" @click="goToStop(0)" title="Show all eras" aria-label="Show all eras"><svg aria-hidden="true"><use href="#i-all"/></svg></button>
+        <div class="precision">
+          <button :disabled="timeValue<=0" @click="stepTime(-1)" aria-label="Previous story beat" title="Previous story beat"><svg aria-hidden="true" focusable="false"><use href="#i-prev"/></svg></button>
+          <button :disabled="timeValue>=storyStops.length" @click="stepTime(1)" aria-label="Next story beat" title="Next story beat"><svg aria-hidden="true" focusable="false"><use href="#i-next"/></svg></button>
+        </div>
+      </div>
+      <div class="seek-zone" :style="{'--progress':100*timeValue/storyStops.length+'%'}">
+        <div class="groove" aria-hidden="true">
+          <div class="fill"></div>
+          <i v-for="(beat,i) in storyStops" :class="{boundary:!i || storyStops[i-1].era!==beat.era}" :style="{left:100*(i+1)/storyStops.length+'%'}"></i>
+        </div>
+        <input id="story-time" type="range" min="0" :max="storyStops.length" step="0.01" :value="timeValue"
+          aria-label="Story time" :aria-valuetext="storyStop?(chapters[storyStop.era].short+' · '+storyStop.title):(filterCount?'All eras · filtered map':(atlas.allLabel+' · all eras'))"
+          @pointerdown="startScrub" @input="scrub(Number($event.target.value))" @pointerup="finishScrub" @pointercancel="finishScrub" @blur="finishScrub"
+          @keydown.left.prevent="stepTime(-1)" @keydown.down.prevent="stepTime(-1)" @keydown.right.prevent="stepTime(1)" @keydown.up.prevent="stepTime(1)"
+          @keydown.home.prevent="goToStop(0)" @keydown.end.prevent="goToStop(storyStops.length)">
+      </div>
+      <div class="chapter-band" :style="{'--start-gap':100/storyStops.length+'%'}" aria-hidden="true">
+        <span v-for="(ch,i) in chapters.slice(1)" :style="{flex:storyStops.filter(s=>s.era===i+1).length}" :class="{current:era===i+1}">{{atlas.bands?.[i] ?? ch.short}}</span>
+      </div>
+    </section>
+    <div class="gesture-hint" v-if="!filterCount && !focus && !edge && group===null">Pan to explore <i>·</i> Tap to focus</div>
+  </main>
+
+  <dialog ref="sheetDialog" aria-labelledby="sheet-title" @cancel.prevent="closeSheet" @click="if($event.target===$refs.sheetDialog){const r=$refs.sheetDialog.getBoundingClientRect();if($event.clientX<r.left||$event.clientX>r.right||$event.clientY<r.top||$event.clientY>r.bottom)closeSheet()}" class="atlas-dialog glass">
+    <button class="dismiss" @click="closeSheet" aria-label="Close panel"><svg aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
+    <template v-if="sheet==='search'"><div class="eyeline">{{atlas.title}}</div><h2 id="sheet-title">Find in {{atlas.setting}}</h2>
+      <label class="search-field"><svg aria-hidden="true" focusable="false"><use href="#i-search"/></svg><input ref="searchInput" type="search" v-model="query" :placeholder="'Name or '+atlas.groupLabel.toLowerCase()" :aria-label="'Character or '+atlas.groupLabel.toLowerCase()" autocomplete="off"></label>
+      <div class="results"><template v-if="groupMatches.length"><h3>{{atlas.groupPlural}}</h3><div class="group-list"><button v-for="d in groupMatches" :key="d" :title="emblem(d).caption" :aria-label="groupName(d)+' · '+emblem(d).industry" @click="selectGroup(d)"><group-emblem :group="d"></group-emblem>{{groupName(d)}}</button></div></template>
+      <h3 v-if="matches.length">Characters <small>{{matches.length}}</small></h3><button class="search-row" v-for="n in matches" :key="n" @click="selectPerson(n)"><span>{{n}}</span><small><group-emblem :group="groupOf(n)"></group-emblem>{{groupName(groupOf(n))}}</small></button>
+      <div v-if="!matches.length && !groupMatches.length"><p>No matching characters or {{atlas.groupPlural.toLowerCase()}}.</p><button v-if="filterCount" class="search-all" @click="clearFilters">Search {{atlas.allLabel}}</button></div></div>
+    </template>
+    <template v-if="sheet==='filters'">
+      <div class="eyeline">{{atlas.title}}</div><h2 id="sheet-title">Filters</h2>
+      <div class="filter-scroll">
+        <div v-if="filters.isolate" class="isolation-box">
+          <div><small>Isolated connections</small><strong>{{isolationLabel}}</strong></div>
+          <button @click="clearIsolation" aria-label="Remove isolation">Remove</button>
+        </div>
+        <fieldset class="filter-group category-group">
+          <legend>Relationship types</legend>
+          <button class="all-types" :aria-pressed="!filters.categories.length" @click="setFilter('categories',[])">All types</button>
+          <div class="category-grid">
+            <label v-for="k in legend" :key="k.name" :class="{chosen:filters.categories.includes(k.name)}">
+              <input type="checkbox" :checked="filters.categories.includes(k.name)" @change="toggleCategory(k.name)">
+              <i aria-hidden="true" :style="{background:k.color}"></i><span>{{k.name}}</span>
+            </label>
+          </div>
+        </fieldset>
+        <div class="filter-group group-filter">
+          <label for="link-group">Connections touching a {{atlas.groupLabel.toLowerCase()}}</label>
+          <select id="link-group" :value="filters.group===null?'':String(filters.group)" @change="setFilter('group',$event.target.value===''?null:groupId($event.target.value))">
+            <option value="">All {{atlas.groupPlural.toLowerCase()}}</option><option v-for="d in groups" :key="d" :value="String(d)">{{groupName(d)}}</option>
+          </select>
+        </div>
+        <fieldset class="filter-group"><legend>Direction</legend><div class="choice-strip">
+          <label v-for="item in [['all','Any'],['one','One-way'],['mutual','Two-way']]" :class="{chosen:filters.direction===item[0]}"><input name="filter-direction" type="radio" :value="item[0]" :checked="filters.direction===item[0]" @change="setFilter('direction',item[0])"><span>{{item[1]}}</span></label>
+        </div></fieldset>
+        <fieldset class="filter-group"><legend>{{atlas.groupLabel}} boundaries</legend><div class="choice-strip">
+          <label v-for="item in [['all','Any'],['within','Within '+atlas.groupLabel.toLowerCase()],['cross','Cross-'+atlas.groupLabel.toLowerCase()]]" :class="{chosen:filters.geography===item[0]}"><input name="filter-geography" type="radio" :value="item[0]" :checked="filters.geography===item[0]" @change="setFilter('geography',item[0])"><span>{{item[1]}}</span></label>
+        </div></fieldset>
+        <label class="flow-toggle"><span><b>Animate connection flow</b><small>{{reduceMotion?"Reduced motion is on.":"Tracers show direction even when the timeline is paused."}}</small></span><input type="checkbox" role="switch" :disabled="reduceMotion" :checked="flowEnabled && !reduceMotion" @change="toggleFlow"></label>
+      </div>
+      <div class="filter-outcome">
+        <output aria-live="polite">{{visibleSummary}}</output>
+        <div><button @click="clearFilters" :disabled="!filterCount">Clear</button><button class="apply-filters" @click="closeSheet">Show map</button></div>
+      </div>
+    </template>
+    <template v-if="sheet==='guide'"><div class="eyeline">Atlas guide</div><h2 id="sheet-title">Exploring {{atlas.setting}}</h2><div class="guide-scroll"><p>Pinch or use the zoom controls to move from the whole universe to individual characters. Tap a character, group or connection to follow it. The target button fits the map back on screen.</p>
+      <h3>Reading the lines</h3><p>Arrowheads point from the character acting to the character affected. A shared tie runs both ways. Its two parallel rails carry tracers in opposite directions. A one-way tie carries tracers toward the person affected. Two different actions in opposite directions keep their own labels. Line width counts the records supporting the visible tie. You can pause flow in Filters while keeping the arrowheads visible.</p>
+      <div class="legend"><span v-for="k in legend"><i :style="{background:k.color}"></i>{{k.name}}</span></div>
+      <h3>Filtering the map</h3><p>Choose relationship types, direction or group to show matching people and ties. Selecting a group includes ties touching it. Isolating a group from its roster shows its internal ties. Within-group and cross-group filters compare known group memberships.</p>
+      <h3>Story time</h3><p>Drag the slider or use Previous and Next to step through the story. On a keyboard, use the arrow keys to step, Home for all eras and End for the final moment. Positions follow narrative order. Each era segment spans its indexed story moments, so equal distances on the slider can represent different amounts of fictional time. Records accumulate within each story period. A new period starts its own sequence. Brighter ties mark the selected moment. “Period context” identifies ties placed broadly within an era. A placement can mark when a past connection is revealed. Records in the same scene may share a stop without a known order.</p>
+      <h3>Why the map moves</h3><p>Each person stays inside their group. Recent and repeated ties draw people closer, and ties across groups pull their boundaries toward each other. Select a relationship to bring both people into view. Distance shows narrative relevance, including rivalry. Earlier records fade within the same period.</p>
+      <!-- WORLD_GUIDE -->
+    </div></template>
+  </dialog>
+  <div class="sr" aria-live="polite">{{edge?edge.label:focus||(group!==null?groupName(group):(filterCount?visibleSummary:atlas.allLabel))}} · {{chapters[era].short}}</div>
+</div>
+</body></html>
