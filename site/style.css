@@ -52,7 +52,7 @@ code { font-family: ui-monospace, Menlo, monospace; }
 .contribute p { margin-top: 0; }
 footer { font-size: .9rem; border-top: 1px solid var(--border); padding-block: 1.5rem; flex-wrap: wrap; }
 @media (max-width: 54rem) {
-  .hero, .build, .contribute { grid-template-columns: 1fr; }
+  .hero, .build, .contribute { grid-template-columns: minmax(0, 1fr); }
   .hero { gap: 2rem; }
   h1 br { display: none; }
   .intro p { max-width: 50ch; }
