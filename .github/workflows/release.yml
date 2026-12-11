@@ -2,9 +2,18 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (for example v0.1.0)
+        type: string
+        required: true
 
 permissions:
   contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   package:
@@ -12,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -19,8 +29,8 @@ jobs:
       - name: Check release version and notes
         run: |
           version=$(node -p "require('./package.json').version")
-          test "$GITHUB_REF_NAME" = "v$version"
-          test -s "releases/$GITHUB_REF_NAME.md"
+          test "$RELEASE_TAG" = "v$version"
+          test -s "releases/$RELEASE_TAG.md"
       - run: npm test
       - name: Package the CLI
         run: |
@@ -41,6 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
@@ -50,6 +61,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release-assets/*.tgz release-assets/SHA256SUMS \
-            --verify-tag --title "Saga Atlas Engine $GITHUB_REF_NAME" \
-            --notes-file "releases/$GITHUB_REF_NAME.md"
+          gh release create "$RELEASE_TAG" release-assets/*.tgz release-assets/SHA256SUMS \
+            --verify-tag --title "Saga Atlas Engine $RELEASE_TAG" \
+            --notes-file "releases/$RELEASE_TAG.md"
