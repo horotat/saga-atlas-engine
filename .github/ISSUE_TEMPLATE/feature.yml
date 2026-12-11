@@ -1,0 +1,17 @@
+name: Feature request
+description: Propose a way to build or explore a story world.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: What are you trying to do?
+      description: Describe the reader or world author's task. A small story example helps.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a successful result look like?
+    validations:
+      required: true

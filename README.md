@@ -2,9 +2,34 @@
 
 An interactive map for stories with characters, relationships, time, and groups such as factions, houses, or districts. The browser renders the graph, timeline, animated relationship paths, search, and filters from an independently maintained world.
 
-## Run the example
+[Project homepage and live example](https://atlas.app.ali.mk/) · [Releases](https://github.com/horotat/saga-atlas-engine/releases) · [Contributing](CONTRIBUTING.md)
 
-Requires Node.js 22 or later. Run `node build.mjs`, then serve `dist` with a static web server. The built-in Lantern Coast contains fictional example characters and guilds.
+## Try the Lantern Coast
+
+With Node.js 22 or later, build the original four-character example and serve it locally:
+
+```sh
+git clone --branch v0.1.0 https://github.com/horotat/saga-atlas-engine.git
+cd saga-atlas-engine
+node build.mjs
+python3 -m http.server 8000 --directory dist
+```
+
+Open [the local atlas](http://localhost:8000/), choose a moment on the timeline, and select a character to explore their relationships.
+
+## Use the engine in your project
+
+From your own project directory, install the packaged CLI from GitHub Releases. The package includes the renderer and an editable example world.
+
+```sh
+npm install --save-dev https://github.com/horotat/saga-atlas-engine/releases/download/v0.1.0/saga-atlas-engine-0.1.0.tgz
+cp -R node_modules/saga-atlas-engine/example world
+npx saga-atlas ./world ./dist
+```
+
+Edit the files in `world/` and rerun the last command to rebuild. Publish the contents of `dist/` on a static host. The generated app runs entirely in the browser. People who visit it can read the story data and assets you include.
+
+To build in CI, commit your package manifest and lockfile, then run `npm ci` and `npx saga-atlas ./world ./dist`. Installing from the public release requires no engine access token. To try the latest development code, clone the default branch and run its `build.mjs` directly.
 
 ## Build a different world
 
@@ -19,4 +44,4 @@ Run `node build.mjs /path/to/world /path/to/empty/output`. Use the example as a 
 
 ## License
 
-Engine and example code are MIT-licensed. Vue and Lucide notices are in `src/vendor`. External worlds set their own terms.
+[MIT](LICENSE), copyright © 2026 Alireza M. Kamelabad. Keep the copyright and license notice with copies or substantial portions of the engine. A visible “Built with [Saga Atlas Engine](https://atlas.app.ali.mk/) by Alireza M. Kamelabad” credit is welcome. Vue and Lucide notices are in [src/vendor](src/vendor). Authors choose the terms for their own story content and assets.

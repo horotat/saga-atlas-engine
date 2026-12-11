@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9f1ef">
+  <meta name="description" content="Build an interactive character atlas from a story's people, relationships, and timeline. Explore the Lantern Coast demo and build your own world.">
+  <link rel="canonical" href="https://atlas.app.ali.mk/">
+  <link rel="stylesheet" href="style.css">
+  <title>Saga Atlas Engine · Interactive maps for stories</title>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast">
+    <a class="wordmark" href="./"><span class="compass" aria-hidden="true"></span>Saga Atlas Engine</a>
+    <nav aria-label="Project"><a href="#build">Build an atlas</a><a href="#contribute">Contribute</a><a href="https://github.com/horotat/saga-atlas-engine">GitHub</a></nav>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="title">
+      <div class="intro">
+        <h1 id="title">An atlas for <br>your story.</h1>
+        <p>Who knows whom, and when? Saga Atlas Engine turns a cast of characters and their shared history into a map your readers can explore.</p>
+        <div class="actions"><a class="button" href="#build">Build your first atlas</a><a href="https://app.ali.mk/panem/">Explore Panem</a></div>
+      </div>
+      <figure class="specimen">
+        <figcaption><div><span class="legend-dot"></span>The Lantern Coast</div><a href="lantern-coast/">Open full atlas <span aria-hidden="true">↗</span></a></figcaption>
+        <iframe src="lantern-coast/" title="Interactive Lantern Coast character map" allowfullscreen></iframe>
+      </figure>
+    </section>
+    <section class="build" id="build" aria-labelledby="build-title">
+      <div class="section-title"><h2 id="build-title">Build an atlas</h2><p>Start with the Lantern Coast, a four-character story in two moments. The build needs Node.js 22 or later.</p><p class="release">@@RELEASE_LINK@@</p></div>
+      <div class="steps">
+        <h3>Run the example</h3>
+        <pre tabindex="0" aria-label="Shell commands to build the example"><code>git clone @@CLONE_REF@@https://github.com/horotat/saga-atlas-engine.git
+cd saga-atlas-engine
+node build.mjs</code></pre>
+        <p>Serve the generated <code>dist/</code> folder with your static web server. The finished atlas runs entirely in the browser.</p>
+        <h3>Give it your own world</h3>
+        <pre tabindex="0" aria-label="Shell commands to build your world"><code>cp -R example my-world
+node build.mjs my-world my-atlas</code></pre>
+        <p>Edit <code>my-world/world.js</code> to name the cast, place each person in a group, and describe who did what at each story moment. Set colors and type in <code>theme.css</code>, then rebuild and publish <code>my-atlas/</code>.</p>
+        @@PACKAGE_GUIDE@@
+        <a href="https://github.com/horotat/saga-atlas-engine#build-a-different-world">Read the world format guide</a>
+      </div>
+    </section>
+    <section class="contribute" id="contribute" aria-labelledby="contribute-title">
+      <h2 id="contribute-title">Contribute</h2>
+      <div><p>Try your world in the engine. If a relationship appears at the wrong moment or you have an idea for exploring a cast, share a small example.</p><div class="actions"><a href="https://github.com/horotat/saga-atlas-engine/blob/main/CONTRIBUTING.md">Contribution guide</a><a href="https://github.com/horotat/saga-atlas-engine/issues/new/choose">Open an issue</a></div></div>
+    </section>
+  </main>
+  <footer><span>Created by <a href="https://ali.mk/">Alireza M. Kamelabad</a></span><a href="https://github.com/horotat/saga-atlas-engine/blob/main/LICENSE">MIT License</a></footer>
+</body>
+</html>

@@ -308,7 +308,7 @@
       this.strengths=new Map();
       for(const {a,b,w} of this.charLinks)for(const id of [a,b])this.strengths.set(id,(this.strengths.get(id)||0)+w);
       const groupLinks=connections(this.edges,byGroup).map(({a,b,w})=>({
-        a:this.zones.get(+a),b:this.zones.get(+b),w:Math.log1p(w)
+        a:this.zones.get(a),b:this.zones.get(b),w:Math.log1p(w)
       }));
       for(const g of zones){g.ax=g.x;g.ay=g.y;g.y+=Math.sin((typeof g.d === 'number' ? g.d : hash(g.d)%97)*2.39+1)*g.ry*.25;}
       for(let pass=0;pass<33;pass++){

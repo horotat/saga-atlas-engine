@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a problem building or exploring an atlas.
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Engine version or commit
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can we reproduce this?
+      description: Include the build command or steps in the viewer. Name the example world or share a small fictional fixture you can publish.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the relevant error message or a screenshot if helpful.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include Node.js and OS for build problems, or browser and screen size for viewer problems.

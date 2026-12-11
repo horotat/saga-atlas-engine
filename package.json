@@ -1,0 +1,31 @@
+{
+  "name": "saga-atlas-engine",
+  "version": "0.1.0",
+  "description": "Build an interactive atlas of characters, relationships and story moments as a static website.",
+  "license": "MIT",
+  "author": "Alireza M. Kamelabad",
+  "homepage": "https://atlas.app.ali.mk/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/horotat/saga-atlas-engine.git"
+  },
+  "bugs": {
+    "url": "https://github.com/horotat/saga-atlas-engine/issues"
+  },
+  "bin": {
+    "saga-atlas": "bin/saga-atlas.mjs"
+  },
+  "files": [
+    "bin/",
+    "build.mjs",
+    "example/",
+    "lib/",
+    "src/"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}
