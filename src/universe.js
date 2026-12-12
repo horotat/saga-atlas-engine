@@ -91,17 +91,67 @@
     return { w: best.w, h: best.h };
   }
 
+  // Reserve a small courtyard for the parent title and fit each child around it.
+  // Distances are solved in map units, so hit testing and camera zoom use the same geometry.
+  function packAroundCenter(leaves, aspect) {
+    const stretch = clamp(Math.sqrt(aspect), .76, 1.38);
+    const slots = leaves.map((leaf, i) => {
+      const angle = TAU * (i + .5) / leaves.length - Math.PI / 2;
+      return { x: Math.cos(angle) * stretch, y: Math.sin(angle), w: leaf.w, h: leaf.h };
+    });
+    const center = { x: 0, y: 0, w: 82, h: 48 };
+    let radius = 0;
+    const previous = [center];
+    for (const slot of slots) {
+      for (const other of previous) {
+        const horizontal = ((slot.w + other.w) / 2 + 8) / Math.abs(slot.x - other.x);
+        const vertical = ((slot.h + other.h) / 2 + 8) / Math.abs(slot.y - other.y);
+        radius = Math.max(radius, Math.min(horizontal, vertical));
+      }
+      previous.push(slot);
+    }
+    const left = Math.min(-center.w/2, ...slots.map(s => s.x*radius - s.w/2));
+    const top = Math.min(-center.h/2, ...slots.map(s => s.y*radius - s.h/2));
+    const right = Math.max(center.w/2, ...slots.map(s => s.x*radius + s.w/2));
+    const bottom = Math.max(center.h/2, ...slots.map(s => s.y*radius + s.h/2));
+    for (const [i, leaf] of leaves.entries()) {
+      leaf.left = slots[i].x * radius - leaf.w / 2 - left;
+      leaf.top = slots[i].y * radius - leaf.h / 2 - top;
+    }
+    return { w: right-left, h: bottom-top, center: {x: -left, y: -top} };
+  }
+
+  // The outside tangent to the padded circles in each direction defines the ink contour.
+  // Include the title, so a filter that leaves a single child still encloses its parent.
+  function territoryOutline(frame, leaves) {
+    const envelopes = leaves.map(({zone}) => ({
+      x: zone.x, y: zone.y - 7, rx: zone.rx * 1.06 + 12, ry: zone.ry * 1.06 + 22
+    }));
+    envelopes.push({ ...frame.center, rx: 49, ry: 34 });
+    const steps = 64;
+    const lines = Array.from({length: steps}, (_, i) => {
+      const theta = TAU * i / steps, x = Math.cos(theta), y = Math.sin(theta);
+      const distance = Math.max(...envelopes.map(e => e.x*x + e.y*y + Math.hypot(e.rx*x, e.ry*y)));
+      return { x, y, distance };
+    });
+    return lines.map((a, i) => {
+      const b = lines[(i + 1) % steps], cross = a.x*b.y - b.x*a.y;
+      return { x: (a.distance*b.y - b.distance*a.y) / cross,
+        y: (a.x*b.distance - b.x*a.distance) / cross };
+    });
+  }
+
   function placeNestedGroups(zones, families, aspect) {
-    const inset = 10, heading = 23, label = 16;
+    const inset = 15, label = 16;
     const unplaced = new Map([...zones].map(([id, zone]) => [id, {
       zone, w: zone.rx * 2.12 + 8, h: zone.ry * 2.12 + label + 4
     }]));
     const blocks = [];
     function addBlock(leaves, family) {
       if (!leaves.length) return;
-      const size = packRows(leaves, clamp(aspect, .85, 2.3));
-      blocks.push({ leaves, family, w: size.w + 2 * inset,
-        h: size.h + 2 * inset + (family ? heading : 0) });
+      const size = family ? packAroundCenter(leaves, aspect) : packRows(leaves, clamp(aspect, .85, 2.3));
+      blocks.push({ leaves, family, center: size.center, w: size.w + 2 * inset,
+        h: size.h + 2 * inset });
     }
     for (const family of families) {
       const children = [];
@@ -117,11 +167,18 @@
     for (const block of blocks) {
       const x = block.left - size.w / 2, y = block.top - size.h / 2;
       const frame = block.family && { family: block.family, x, y, w: block.w, h: block.h };
-      if (frame) frames.push(frame);
+      if (frame) {
+        frame.center = {x: x + inset + block.center.x, y: y + inset + block.center.y};
+        frames.push(frame);
+      }
       for (const leaf of block.leaves) {
         leaf.zone.parentFrame = frame;
         leaf.zone.x = x + inset + leaf.left + leaf.w / 2;
-        leaf.zone.y = y + inset + (block.family ? heading : 0) + leaf.top + (leaf.h + label) / 2;
+        leaf.zone.y = y + inset + leaf.top + (leaf.h + label) / 2;
+      }
+      if (frame) {
+        frame.outline = territoryOutline(frame, block.leaves);
+        frame.emblem = frame.family.path && typeof Path2D !== 'undefined' ? new Path2D(frame.family.path) : null;
       }
     }
     return { frames, w: size.w + 16, h: size.h + 16 };
@@ -616,17 +673,20 @@
       const vis=(x,y,r)=>x+r>=0&&y+r>=0&&x-r<=this.w&&y-r<=this.h;
       const screenZones=new Map(),movingZones=[],zoneDrift=new Map();
       for (const frame of this.parentFrames) {
-        const p = this.screen(frame), w = frame.w * k, h = frame.h * k;
         const color = frame.family.color ?? palette.halo ?? '#c6b5fb';
+        const outline = frame.outline.map(point => this.screen(point));
         c.save();
         c.beginPath();
-        c.roundRect(p.x, p.y, w, h, Math.min(12, 8 * k));
-        c.fillStyle = color; c.globalAlpha = .05; c.fill();
-        c.strokeStyle = color; c.globalAlpha = .64; c.lineWidth = 1.3; c.stroke();
-        c.font = '600 ' + clamp(16 * k, 11, 20) + 'px ' + display;
-        c.fillStyle = color; c.globalAlpha = 1;
-        c.textBaseline = 'middle'; c.textAlign = 'left';
-        c.fillText(frame.family.name, p.x + 10 * k, p.y + 14 * k, w - 20 * k);
+        const last = outline[outline.length - 1], first = outline[0];
+        c.moveTo((last.x + first.x) / 2, (last.y + first.y) / 2);
+        for (const [i, p] of outline.entries()) {
+          const next = outline[(i + 1) % outline.length];
+          c.quadraticCurveTo(p.x, p.y, (p.x + next.x) / 2, (p.y + next.y) / 2);
+        }
+        c.closePath();
+        c.fillStyle = color; c.globalAlpha = .038; c.fill();
+        c.strokeStyle = color; c.globalAlpha = .13; c.lineWidth = 4; c.stroke();
+        c.globalAlpha = .61; c.lineWidth = .85; c.stroke();
         c.restore();
       }
       this.actualZones.clear();
@@ -736,6 +796,28 @@
       if(focused)for(const e of this.edges)if(e!==this.selectedEdge&&(source(e)===this.focus||target(e)===this.focus))edgePass(e,true);
       if(this.selectedEdge)edgePass(this.selectedEdge,true);
       c.globalAlpha=1;
+      for (const frame of this.parentFrames) {
+        const center = this.screen(frame.center);
+        const scale = clamp(k, .72, 1.5);
+        const ink = frame.family.color ?? palette.halo ?? '#c6b5fb';
+        c.save();
+        c.translate(center.x, center.y); c.scale(scale, scale);
+        c.strokeStyle = ink; c.fillStyle = palette.groupLabel ?? '#191c2d';
+        if (frame.emblem) {
+          c.beginPath(); c.arc(0, -6, 14, 0, TAU);
+          c.lineWidth = .8; c.fill(); c.stroke();
+          c.save(); c.translate(-11, -17); c.scale(22/24, 22/24);
+          c.lineWidth = 1.25; c.lineCap = 'round'; c.lineJoin = 'round';
+          c.stroke(frame.emblem); c.restore();
+        }
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = '600 16px ' + display;
+        const baseline = frame.emblem ? 17 : 0;
+        c.strokeStyle = palette.groupLabel ?? '#191c2d'; c.lineWidth = 4;
+        c.strokeText(frame.family.name, 0, baseline, 90);
+        c.fillStyle = ink; c.fillText(frame.family.name, 0, baseline, 90);
+        c.restore();
+      }
       const labels=[];
       for(const v of [...presentation.values()].sort((a,b)=>a.selected-b.selected||a.near-b.near||a.deg-b.deg)){
         const {n,r,hot,near,selected,s,deg}=v;if(!vis(s.x,s.y,r+60))continue;

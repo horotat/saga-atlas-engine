@@ -9,7 +9,7 @@ An interactive map for stories with characters, relationships, time, and groups 
 With Node.js 22 or later, build the original four-character example and serve it locally:
 
 ```sh
-git clone --branch v0.2.0 https://github.com/horotat/saga-atlas-engine.git
+git clone --branch v0.3.0 https://github.com/horotat/saga-atlas-engine.git
 cd saga-atlas-engine
 node build.mjs
 python3 -m http.server 8000 --directory dist
@@ -22,7 +22,7 @@ Open [the local atlas](http://localhost:8000/), choose a moment on the timeline,
 From your own project directory, install the packaged CLI from GitHub Releases. The package includes the renderer and an editable example world.
 
 ```sh
-npm install --save-dev https://github.com/horotat/saga-atlas-engine/releases/download/v0.2.0/saga-atlas-engine-0.2.0.tgz
+npm install --save-dev https://github.com/horotat/saga-atlas-engine/releases/download/v0.3.0/saga-atlas-engine-0.3.0.tgz
 cp -R node_modules/saga-atlas-engine/example world
 npx saga-atlas ./world ./dist
 ```
@@ -54,6 +54,8 @@ groupParents: [{
   color: '#b8a5db'
 }]
 ```
+
+Children form a ring around the parent name. The boundary follows the outside of the visible groups as filters change. Set the optional parent `path` to an SVG path in a 24 × 24 view box to draw an emblem above the name.
 
 List IDs from the world's `groups` array, using their original string or numeric type. Give each child at most one parent. Characters keep their individual group assignments in `nodes`, and groups outside a parent appear independently. Worlds can omit `groupParents` to use a flat map.
 

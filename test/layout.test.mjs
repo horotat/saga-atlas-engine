@@ -57,10 +57,24 @@ for (const [width, height] of [[1200, 800], [375, 700]]) {
     function verifyTerritory() {
       const [frame] = atlas.parentFrames;
       assert.equal(atlas.parentFrames.length, 1);
+      assert.ok(frame.outline.length > 4);
+      // A point lies inside a convex counterclockwise contour when every edge
+      // has it on the left. Sample the full child ellipse, including its rim.
+      function enclosed(x, y) {
+        return frame.outline.every((p, i, outline) => {
+          const q = outline[(i + 1) % outline.length];
+          return (q.x-p.x)*(y-p.y) - (q.y-p.y)*(x-p.x) >= -1e-8;
+        });
+      }
+      assert.ok(enclosed(frame.center.x, frame.center.y));
       const left = frame.x, right = frame.x + frame.w, top = frame.y, bottom = frame.y + frame.h;
       for (const zone of atlas.zones.values()) {
         const rx = zone.rx * 1.058, ry = zone.ry * 1.058;
         if (parent.groups.includes(zone.d)) {
+          for (let i = 0; i < 32; i++) {
+            const angle = 2 * Math.PI * i / 32;
+            assert.ok(enclosed(zone.x + rx*Math.cos(angle), zone.y + ry*Math.sin(angle)), zone.d);
+          }
           assert.ok(zone.x - rx > left && zone.x + rx < right, zone.d);
           assert.ok(zone.y - ry > top && zone.y + ry < bottom, zone.d);
         } else {
