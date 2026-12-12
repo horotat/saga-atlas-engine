@@ -25,6 +25,8 @@ test('source checkout builds a custom world at the requested path', async t => {
   assert.match(html, /<strong>Custom guilds<\/strong>/);
   assert.match(html, /<script defer src="world\.js"><\/script>/);
   assert.doesNotMatch(html, /<!-- WORLD_/);
+  assert.match(html, /class="engine-credit"/);
+  assert.match(html, /href="vendor\/saga-atlas-engine-LICENSE\.txt"/);
   assert.equal(await readFile(join(output, 'vendor', 'saga-atlas-engine-LICENSE.txt'), 'utf8'),
     await readFile(join(root, 'LICENSE'), 'utf8'));
 });

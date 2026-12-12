@@ -178,6 +178,10 @@ button svg, summary svg, .search-field svg { width:19px;height:19px;fill:none;st
 .group-list button { font-size:13px;min-height:44px;color:var(--gold) }
 .search-row { display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border-top:1px solid var(--line);font-size:15px }
 .guide-scroll p,.results p { font-size:14px;line-height:1.5;color:var(--muted);margin:8px 0 12px }
+.atlas-dialog:has(.engine-credit)[open] { display:flex;flex-direction:column }
+.guide-scroll { min-height:0 }
+.engine-credit { flex:none;display:grid;gap:3px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--muted) }
+.engine-credit a { color:var(--ink);text-underline-offset:2px }
 .legend,.sources { display:flex;flex-wrap:wrap;gap:6px 12px }
 .legend span { font-size:12px }.legend i { width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px }
 .sources a { font-size:13px;color:var(--gold) }

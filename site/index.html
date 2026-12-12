@@ -7,6 +7,7 @@
   <meta name="description" content="Build an interactive character atlas from a story's people, relationships, and timeline. Explore the Lantern Coast demo and build your own world.">
   <link rel="canonical" href="https://atlas.app.ali.mk/">
   <link rel="stylesheet" href="style.css">
+  <script src="homepage.js" defer></script>
   <title>Saga Atlas Engine · Interactive maps for stories</title>
 </head>
 <body>
@@ -28,19 +29,31 @@
       </figure>
     </section>
     <section class="build" id="build" aria-labelledby="build-title">
-      <div class="section-title"><h2 id="build-title">Build an atlas</h2><p>Start with the Lantern Coast, a four-character story in two moments. The build needs Node.js 22 or later.</p><p class="release">@@RELEASE_LINK@@</p></div>
+      <div class="section-title"><h2 id="build-title">Build an atlas</h2><p>Write the world yourself or ask an AI assistant to help research your story and turn it into a map.</p><p class="release">@@RELEASE_LINK@@</p></div>
       <div class="steps">
+        <nav class="build-methods" aria-label="Build method">
+          <a id="cli-method" href="#command-line">Command line</a>
+          <a id="ai-method" href="#build-with-ai">Build with AI</a>
+        </nav>
+        <section class="build-panel" id="command-line" aria-label="Command line">
         <h3>Run the example</h3>
-        <pre tabindex="0" aria-label="Shell commands to build the example"><code>git clone @@CLONE_REF@@https://github.com/horotat/saga-atlas-engine.git
-cd saga-atlas-engine
-node build.mjs</code></pre>
-        <p>Serve the generated <code>dist/</code> folder with your static web server. The finished atlas runs entirely in the browser.</p>
+        <p>With Node.js 22 or later, build the Lantern Coast, a four-character story told in two moments.</p>
+        @@EXAMPLE_BLOCK@@
+        <p>Serve the generated <code>dist/</code> folder with a static web server. The finished atlas runs entirely in the browser.</p>
         <h3>Give it your own world</h3>
-        <pre tabindex="0" aria-label="Shell commands to build your world"><code>cp -R example my-world
-node build.mjs my-world my-atlas</code></pre>
+        @@WORLD_BLOCK@@
         <p>Edit <code>my-world/world.js</code> to name the cast, place each person in a group, and describe who did what at each story moment. Set colors and type in <code>theme.css</code>, then rebuild and publish <code>my-atlas/</code>.</p>
         @@PACKAGE_GUIDE@@
         <a href="https://github.com/horotat/saga-atlas-engine#build-a-different-world">Read the world format guide</a>
+        </section>
+        <section class="build-panel" id="build-with-ai" aria-label="Build with AI">
+          <h3>Give your assistant a story</h3>
+          <p>Paste this prompt into your coding assistant and add the title or source text. The atlas-building skill guides it through finding sources, identifying characters and relationships, and running a local preview.</p>
+          @@PROMPT_BLOCK@@
+          <h3>Use the skill in your workspace</h3>
+          <p>Download and extract the skill into your assistant’s skills directory, or give it the instructions link directly. When you’re ready to share the atlas, the same skill can help you publish it.</p>
+          <div class="actions skill-links"><a class="button" download href="build-saga-atlas.zip">Download skill <small>ZIP</small></a><a href="skills/build-saga-atlas/SKILL.md">Read the instructions</a></div>
+        </section>
       </div>
     </section>
     <section class="contribute" id="contribute" aria-labelledby="contribute-title">

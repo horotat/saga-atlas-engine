@@ -1,6 +1,6 @@
 {
   "name": "saga-atlas-engine",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Build an interactive atlas of characters, relationships and story moments as a static website.",
   "license": "MIT",
   "author": "Alireza M. Kamelabad",
@@ -20,6 +20,7 @@
     "build.mjs",
     "example/",
     "lib/",
+    "skills/",
     "src/"
   ],
   "engines": {

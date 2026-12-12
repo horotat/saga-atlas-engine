@@ -224,7 +224,11 @@
       <h3>Story time</h3><p>Drag the slider or use Previous and Next to step through the story. On a keyboard, use the arrow keys to step, Home for all eras and End for the final moment. Positions follow narrative order. Each era segment spans its indexed story moments, so equal distances on the slider can represent different amounts of fictional time. Records accumulate within each story period. A new period starts its own sequence. Brighter ties mark the selected moment. “Period context” identifies ties placed broadly within an era. A placement can mark when a past connection is revealed. Records in the same scene may share a stop without a known order.</p>
       <h3>Why the map moves</h3><p>Each person stays inside their group. Recent and repeated ties draw people closer, and ties across groups pull their boundaries toward each other. Select a relationship to bring both people into view. Distance shows narrative relevance, including rivalry. Earlier records fade within the same period.</p>
       <!-- WORLD_GUIDE -->
-    </div></template>
+    </div>
+    <footer class="engine-credit">
+      <span>Built with <a href="https://atlas.app.ali.mk/">Saga Atlas Engine</a></span>
+      <span>Engine © 2026 <a href="https://ali.mk/">Alireza M. Kamelabad</a> · <a href="vendor/saga-atlas-engine-LICENSE.txt">MIT license</a></span>
+    </footer></template>
   </dialog>
   <div class="sr" aria-live="polite">{{edge?edge.label:focus||(group!==null?groupName(group):(filterCount?visibleSummary:atlas.allLabel))}} · {{chapters[era].short}}</div>
 </div>

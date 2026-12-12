@@ -1,5 +1,5 @@
 const atlas = window.AtlasWorld;
-const {nodes, records, chapters, bios} = atlas;
+const {nodes, records, chapters, bios = {}} = atlas;
 const roster=Object.keys(nodes).sort((a,b)=>a.localeCompare(b));
 // Records carry their narrative stop and whether the timing is contextual.
 const storyStops = atlas.stops.map((stop, i) => ({
@@ -42,6 +42,9 @@ const portraitsByEra = chapters.map((_, era) =>
 );
 const graphNodes = roster.map(id => ({id, name:id, group:nodes[id], portrait:portraitPath(id,0)}));
 const searchText = text => String(text).toLocaleLowerCase().replace(/[^a-z0-9 ]/g,'').trim();
+const characterTerms = new Map(roster.map(name => [
+  name, [name, ...(atlas.aliases?.[name] ?? [])].map(searchText)
+]));
 let universe, playClock, motionPreference, dragStart = null;
 const beatDuration = 3400;
 
@@ -137,7 +140,7 @@ Vue.createApp({
     matches() {
       const term = searchText(this.query);
       const visible = this.visibleFrame.nodeIds;
-      return roster.filter(n => (!visible || visible.has(n)) && searchText(n).includes(term));
+      return roster.filter(n => (!visible || visible.has(n)) && characterTerms.get(n).some(value => value.includes(term)));
     },
     matchingGroupSections() {
       const term = searchText(this.query);

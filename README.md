@@ -2,14 +2,14 @@
 
 An interactive map for stories with characters, relationships, time, and groups such as factions, houses, or districts. The browser renders the graph, timeline, animated relationship paths, search, and filters from an independently maintained world.
 
-[Project homepage and live example](https://atlas.app.ali.mk/) · [Releases](https://github.com/horotat/saga-atlas-engine/releases) · [Contributing](CONTRIBUTING.md)
+[Project homepage and live example](https://atlas.app.ali.mk/) · [Build with AI](https://atlas.app.ali.mk/#build-with-ai) · [Releases](https://github.com/horotat/saga-atlas-engine/releases) · [Contributing](CONTRIBUTING.md)
 
 ## Try the Lantern Coast
 
 With Node.js 22 or later, build the original four-character example and serve it locally:
 
 ```sh
-git clone --branch v0.4.0 https://github.com/horotat/saga-atlas-engine.git
+git clone --branch v0.5.0 https://github.com/horotat/saga-atlas-engine.git
 cd saga-atlas-engine
 node build.mjs
 python3 -m http.server 8000 --directory dist
@@ -22,14 +22,21 @@ Open [the local atlas](http://localhost:8000/), choose a moment on the timeline,
 From your own project directory, install the packaged CLI from GitHub Releases. The package includes the renderer and an editable example world.
 
 ```sh
-npm install --save-dev https://github.com/horotat/saga-atlas-engine/releases/download/v0.4.0/saga-atlas-engine-0.4.0.tgz
-cp -R node_modules/saga-atlas-engine/example world
+npm install --save-dev https://github.com/horotat/saga-atlas-engine/releases/download/v0.5.0/saga-atlas-engine-0.5.0.tgz
+npx saga-atlas init ./world
+npx saga-atlas check ./world
 npx saga-atlas ./world ./dist
 ```
 
 Edit the files in `world/` and rerun the last command to rebuild. Publish the contents of `dist/` on a static host. The generated app runs entirely in the browser. People who visit it can read the story data and assets you include.
 
 To build in CI, commit your package manifest and lockfile, then run `npm ci` and `npx saga-atlas ./world ./dist`. Installing from the public release requires no engine access token. To try the latest development code, clone the default branch and run its `build.mjs` directly.
+
+## Build with AI
+
+Give your assistant the story title, edition and spoiler limit, then share the [atlas-building instructions](https://atlas.app.ali.mk/skills/build-saga-atlas/SKILL.md). The assistant can research the cast, link each relationship to a story moment, check the world and run a local preview. Include the hosting destination if you want it to publish the atlas.
+
+For assistants that support skill folders, unpack the [portable skill](https://atlas.app.ali.mk/build-saga-atlas.zip) into the assistant’s skills directory. The same folder ships at `node_modules/saga-atlas-engine/skills/build-saga-atlas`. Use the included world-authoring reference alongside the starter files.
 
 ## Build a different world
 
@@ -43,6 +50,8 @@ Run `node build.mjs /path/to/world /path/to/empty/output`. Use the example as a 
 - `build.json` listing world scripts in their loading order. Any paths used by the app should be relative to the generated page so it works at a subpath.
 
 ### How relationships shape the map
+
+For characters with multiple names, add an optional `aliases` object to `AtlasWorld`, such as `{ "Mira Vale": ["The Lantern Keeper"] }`. Search finds the same character under either name. Relationship records still use the character’s canonical name.
 
 The overview draws one line per pair of characters. Its thickness grows with the number of visible records. Select it to see the individual relationships, their directions and their story evidence. Changing the time or filters changes which records contribute to the line.
 
@@ -69,4 +78,4 @@ List IDs from the world's `groups` array, using their original string or numeric
 
 ## License
 
-[MIT](LICENSE), copyright © 2026 Alireza M. Kamelabad. Keep the copyright and license notice with copies or substantial portions of the engine. A visible “Built with [Saga Atlas Engine](https://atlas.app.ali.mk/) by Alireza M. Kamelabad” credit is welcome. Vue and Lucide notices are in [src/vendor](src/vendor). Authors choose the terms for their own story content and assets.
+[MIT](LICENSE), copyright © 2026 Alireza M. Kamelabad. Each generated atlas credits the engine in its guide and includes the full notice in `vendor/saga-atlas-engine-LICENSE.txt`. Keep that notice with copies or substantial portions of the engine. Keeping the visible credit helps readers find the project and acknowledges its creator. Vue and Lucide notices are in [src/vendor](src/vendor). Authors choose the terms for their own story content and assets.
