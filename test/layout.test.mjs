@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 
-async function renderExample(width, height, groupParents) {
+async function renderExample(width, height, groupParents, overrides = {}) {
   const noop = () => {};
   const context = vm.createContext({
     performance,
@@ -16,6 +16,7 @@ async function renderExample(width, height, groupParents) {
   context.window = context;
   await load('../example/world.js');
   const world = context.AtlasWorld;
+  Object.assign(world, overrides);
   world.groupParents = groupParents;
   await load('../src/universe.js');
   async function load(path) {
@@ -38,6 +39,42 @@ async function renderExample(width, height, groupParents) {
   const atlas = new context.Universe(canvas, { nodes, edges });
   return { atlas, world, nodes, labels };
 }
+
+test('group ordering untangles strong links while retaining authored rows and stable time anchors', async () => {
+  const ids = ['A', 'B', 'C', 'D'];
+  const rows = [['A','B'], ['C','D']];
+  const { atlas } = await renderExample(1200, 800, [], {
+    groups: ids.map(id => ({id, name:id, short:id})),
+    nodes: Object.fromEntries(ids.map(id => [id, id])),
+    groupRows: { wide: rows },
+    records: [['A','D'], ['B','C']]
+  });
+  const [a,b,c,d] = ids.map(id => atlas.zones.get(id));
+  assert.equal(a.ay, b.ay);
+  assert.equal(c.ay, d.ay);
+  assert.ok(a.ay < c.ay);
+  assert.ok((a.x-b.x)*(d.x-c.x)>0, 'linked pairs have the same left-to-right order across their rows');
+  const anchors = ids.map(id => [atlas.zones.get(id).ax, atlas.zones.get(id).ay]);
+  atlas.setView({edges: [], time: 1});
+  assert.deepEqual(ids.map(id => [atlas.zones.get(id).ax, atlas.zones.get(id).ay]), anchors);
+  atlas.destroy();
+});
+
+test('a parent ring puts tied children beside each other around its courtyard', async () => {
+  const ids = ['A', 'B', 'C', 'D'];
+  const family = {id:'school', name:'School', groups:ids};
+  const { atlas } = await renderExample(900, 650, [family], {
+    groups: ids.map(id => ({id, name:id, short:id})),
+    nodes: Object.fromEntries(ids.map(id => [id, id])),
+    records: [['A','C'], ['B','D']]
+  });
+  const [a,b,c,d] = ids.map(id => atlas.zones.get(id));
+  const dist = (p,q) => Math.hypot(p.x-q.x, p.y-q.y);
+  assert.ok(dist(a,c) < Math.max(dist(a,b),dist(a,d)));
+  assert.ok(dist(b,d) < Math.max(dist(b,a),dist(b,c)));
+  assert.equal(atlas.parentFrames.length, 1);
+  atlas.destroy();
+});
 
 test('Lantern Coast renders its named guilds and their connected characters', async () => {
   const { atlas, world, nodes } = await renderExample(900, 650);

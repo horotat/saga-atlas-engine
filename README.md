@@ -9,7 +9,7 @@ An interactive map for stories with characters, relationships, time, and groups 
 With Node.js 22 or later, build the original four-character example and serve it locally:
 
 ```sh
-git clone --branch v0.3.0 https://github.com/horotat/saga-atlas-engine.git
+git clone --branch v0.4.0 https://github.com/horotat/saga-atlas-engine.git
 cd saga-atlas-engine
 node build.mjs
 python3 -m http.server 8000 --directory dist
@@ -22,7 +22,7 @@ Open [the local atlas](http://localhost:8000/), choose a moment on the timeline,
 From your own project directory, install the packaged CLI from GitHub Releases. The package includes the renderer and an editable example world.
 
 ```sh
-npm install --save-dev https://github.com/horotat/saga-atlas-engine/releases/download/v0.3.0/saga-atlas-engine-0.3.0.tgz
+npm install --save-dev https://github.com/horotat/saga-atlas-engine/releases/download/v0.4.0/saga-atlas-engine-0.4.0.tgz
 cp -R node_modules/saga-atlas-engine/example world
 npx saga-atlas ./world ./dist
 ```
@@ -41,6 +41,14 @@ Run `node build.mjs /path/to/world /path/to/empty/output`. Use the example as a 
 - `theme.css` for the background, palette, and typography. Start with the example tokens and override the values. Keep optional assets and any web fonts in the world folder.
 - `head.html`, `brand.html`, and `guide.html` for metadata, visual identity, and supplementary guide content. Empty fragments are fine.
 - `build.json` listing world scripts in their loading order. Any paths used by the app should be relative to the generated page so it works at a subpath.
+
+### How relationships shape the map
+
+The overview draws one line per pair of characters. Its thickness grows with the number of visible records. Select it to see the individual relationships, their directions and their story evidence. Changing the time or filters changes which records contribute to the line.
+
+The layout uses the optional `AtlasRules.weights` values for relationship phrases. For example, `weights: { Trains: 3 }` gives a training record three times the layout weight of a default record. At a story moment, recent evidence carries more weight. A strong rivalry can draw characters close together just as a friendship can.
+
+Groups with frequent, strong connections per member tend to sit closer. The engine also looks for placements that reduce crossings while keeping characters inside their groups. Authored group rows and parent territories constrain the search. On the full map, group positions retain a full-story influence as you step through time, so readers can keep their bearings.
 
 ### Group several circles under one parent
 

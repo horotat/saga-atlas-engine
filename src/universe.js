@@ -14,6 +14,50 @@
   const hash=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
   const source=e=>typeof e.source==='object'?e.source.id:e.source;
   const target=e=>typeof e.target==='object'?e.target.id:e.target;
+  const pairId = e => JSON.stringify([source(e), target(e)].sort());
+
+  // The graph receives only the evidence retained by the current story stop and filters.
+  function bundleEdges(edges) {
+    const pairs = new Map();
+    for (const edge of edges) {
+      const id = pairId(edge);
+      let pair = pairs.get(id);
+      if (!pair) {
+        pair = {id, source:source(edge), target:target(edge), members:[], weight:0,
+          activity:0, mutual:false, freshScene:false, color:edge.color, label:edge.label};
+        pairs.set(id, pair);
+      }
+      pair.members.push(edge);
+      pair.weight += edge.weight ?? 1;
+      pair.activity = Math.max(pair.activity, edge.activity ?? 1);
+      pair.mutual ||= edge.mutual || source(edge) !== pair.source;
+      pair.freshScene ||= edge.freshScene;
+      if (edge.color !== pair.color || edge.details?.some(d => d.color !== pair.color)) pair.color = null;
+      if (pair.weight > 1) pair.label = pair.weight + ' records';
+    }
+    return pairs;
+  }
+
+  // One predicate in one direction gets one lane, with its repeated evidence attached.
+  // Detail geometry is needed only for the pair currently being inspected.
+  function relationshipRows(pair) {
+    const rows = new Map();
+    for (const member of pair.members) {
+      const details = member.details?.length ? member.details : [member];
+      details.forEach((detail, i) => {
+        const id = JSON.stringify([source(member), target(member), !!member.mutual, detail.label ?? member.id, detail.category]);
+        let row = rows.get(id);
+        if (!row) {
+          row = {id, pairId:pair.id, source:source(member), target:target(member), mutual:member.mutual,
+            label:detail.label, category:detail.category, color:detail.color, records:[], weight:0, activity:member.activity};
+          rows.set(id, row);
+        }
+        if (member.records?.[i]) row.records.push(member.records[i]);
+        row.weight++;
+      });
+    }
+    return [...rows.values()].sort((a,b) => a.id.localeCompare(b.id));
+  }
   const ease=t=>1-(1-t)**3;
   const at=(p,q,u,t)=>({x:(1-t)**2*p.x+2*(1-t)*t*q.x+t*t*u.x,y:(1-t)**2*p.y+2*(1-t)*t*q.y+t*t*u.y});
   function distSegment(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(x-a.x-t*dx,y-a.y-t*dy);}
@@ -58,6 +102,121 @@
       const shift=(1/clearance-1)*.5;
       a.x-=dx*shift;a.y-=dy*shift;b.x+=dx*shift;b.y+=dy*shift;
     }
+  }
+  // The geometric mean of weight per member on either side keeps a large cast
+  // from dominating a smaller, more densely connected pair of groups.
+  function groupAffinities(edges, zones, memberGroup) {
+    return connections(edges, id => memberGroup.get(id)).map(link => {
+      const a = zones.get(link.a), b = zones.get(link.b);
+      return { a, b, w: link.w / Math.sqrt(a.nodes.length * b.nodes.length) };
+    });
+  }
+
+  function settleGroups(zones, affinities, fullSeries) {
+    // Rescale to the membership of a typical territory before compressing the
+    // spring constants. This keeps forces comparable between rich and sparse casts.
+    const meanSize=zones.reduce((sum,g) => sum + g.nodes.length, 0) / (zones.length || 1);
+    const springs=(ties, share) => ties.map(({a,b,w}) => ({a,b,w:share*Math.log1p(meanSize*w)}));
+    // Keep the geography recognizable while scrubbing. A beat modifies a
+    // quarter of the group pull; its character ties still respond in full.
+    const links=fullSeries?.length ? [...springs(affinities,.25), ...springs(fullSeries,.75)] : springs(affinities,1);
+    for (const g of zones) {
+      g.ax=g.x; g.ay=g.y;
+      g.y+=Math.sin((typeof g.d === 'number' ? g.d : hash(g.d)%97)*2.39+1)*g.ry*.25;
+    }
+    for(let pass=0;pass<33;pass++){
+      for(const g of zones){g.fx=(g.ax-g.x)*.11;g.fy=(g.ay-g.y)*.11;g.mass=1;}
+      for(const {a,b,w} of links){
+        const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;
+        const clearance=(a.r+b.r)*.90;
+        const force=Math.max(0,1-clearance/d)*.085*w;
+        a.fx+=dx*force;a.fy+=dy*force;b.fx-=dx*force;b.fy-=dy*force;
+        a.mass+=w*.18;b.mass+=w*.18;
+      }
+      for(const g of zones){g.x+=g.fx/g.mass;g.y+=g.fy/g.mass;}
+      repelGroups(zones,.55+.45*Math.min(1,pass/24));
+    }
+    for(let pass=0;pass<14;pass++)repelGroups(zones);
+  }
+
+  function crossSide(a, b, c) {
+    return (b.x-a.x)*(c.y-a.y) - (b.y-a.y)*(c.x-a.x);
+  }
+
+  // Evaluate real packings, including unequal territories. Swaps stay inside
+  // the supplied family or authored row. Only the ordering is cached; a new
+  // time slice gets its own coordinates and current relationship forces.
+  function orderGroups(buckets, pack, links, aspect, cache, key, settle) {
+    const seed = buckets.map(items => items.slice());
+    const swap = (bucket, i, j) => { [bucket[i], bucket[j]] = [bucket[j], bucket[i]]; };
+    const known = cache.get(key);
+    if (known) {
+      buckets.forEach((items, k) => known[k].forEach((index, i) => { items[i] = seed[k][index]; }));
+      return pack();
+    }
+    const initial = pack();
+    if (!links.length) return initial;
+    const initialFit = Math.max(initial.w/aspect, initial.h);
+    const distanceScale = Math.hypot(initial.w, initial.h) * links.reduce((sum, link) => sum + link.w, 0);
+    const pairs = [];
+    let crossScale = 0;
+    // All affinities contribute to length. Bound the quadratic crossing term
+    // for large custom atlases using the most visually important connections.
+    const strongest = [...links].sort((a,b) => b.w-a.w).slice(0, 48);
+    for (let i=0; i<strongest.length; i++) {
+      const {a,b,w} = strongest[i];
+      for (let j=i+1; j<strongest.length; j++) {
+        const {a:c,b:d,w:v} = strongest[j];
+        if (a===c || a===d || b===c || b===d) continue;
+        const weight = Math.sqrt(w*v);
+        pairs.push({a,b,c,d,weight});
+        crossScale += weight;
+      }
+    }
+    function score(size) {
+      let length = 0, crossings = 0;
+      for (const {a,b,w} of links) length += w * Math.hypot(a.x-b.x, a.y-b.y);
+      for (const {a,b,c,d,weight} of pairs) {
+        if (crossSide(a,b,c)*crossSide(a,b,d)<0 && crossSide(c,d,a)*crossSide(c,d,b)<0) crossings += weight;
+      }
+      return length/distanceScale + .9*crossings/(crossScale || 1) + .43*Math.max(size.w/aspect,size.h)/initialFit;
+    }
+    const finalists = [seed];
+    let best = score(initial);
+    // Deterministic first-improvement search, with a work budget on large maps.
+    // Strided pairs give distant items a chance to trade places on the first pass.
+    let budget = 360;
+    for (let pass=0; pass<4 && budget>0; pass++) {
+      let changed = false;
+      for (const items of buckets) {
+        for (let step=items.length-1; step>0 && budget>0; step--) {
+          for (let i=0; i+step<items.length && budget>0; i++, budget--) {
+            swap(items, i, i+step);
+            const cost = score(pack());
+            if (cost < best-1e-8) { best = cost; changed = true; }
+            else swap(items, i, i+step);
+          }
+        }
+      }
+      if (!changed) break;
+      if (settle) finalists.push(buckets.map(items => items.slice()));
+    }
+    if (settle && finalists.length>1) {
+      // The collision solver can bend rows after packing. Compare the seed and
+      // pass winners again at their settled positions before choosing anchors.
+      const restore = candidate => buckets.forEach((items,k) => items.splice(0,items.length,...candidate[k]));
+      let winner, settledBest=Infinity;
+      for (const candidate of finalists) {
+        restore(candidate);
+        const size=pack();
+        const cost=score(settle(size, links));
+        if (cost<settledBest) { winner=candidate; settledBest=cost; }
+      }
+      restore(winner);
+    }
+    cache.set(key, buckets.map((items,k) => items.map(item => seed[k].indexOf(item))));
+    if (cache.size>16) cache.delete(cache.keys().next().value);
+    return pack();
   }
   // Choose the grid that fits the most map units into the available viewport.
   // Unequal groups keep their natural size and short rows remain centered.
@@ -141,28 +300,37 @@
     });
   }
 
-  function placeNestedGroups(zones, families, aspect) {
+  function placeNestedGroups(zones, families, aspect, arrange) {
     const inset = 15, label = 16;
     const unplaced = new Map([...zones].map(([id, zone]) => [id, {
       zone, w: zone.rx * 2.12 + 8, h: zone.ry * 2.12 + label + 4
     }]));
     const blocks = [];
-    function addBlock(leaves, family) {
-      if (!leaves.length) return;
-      const size = family ? packAroundCenter(leaves, aspect) : packRows(leaves, clamp(aspect, .85, 2.3));
-      blocks.push({ leaves, family, center: size.center, w: size.w + 2 * inset,
-        h: size.h + 2 * inset });
-    }
     for (const family of families) {
       const children = [];
       for (const id of family.groups) {
         if (unplaced.has(id)) children.push(unplaced.get(id));
         unplaced.delete(id);
       }
-      addBlock(children, family);
+      if (children.length) blocks.push({leaves: children, family});
     }
-    addBlock([...unplaced.values()], null);
-    const size = packRows(blocks, aspect);
+    if (unplaced.size) blocks.push({leaves: [...unplaced.values()], family: null});
+    const size = arrange([blocks, ...blocks.map(block => block.leaves)], () => {
+      for (const block of blocks) {
+        const inner = block.family ? packAroundCenter(block.leaves, aspect) : packRows(block.leaves, clamp(aspect, .85, 2.3));
+        block.w = inner.w + 2*inset;
+        block.h = inner.h + 2*inset;
+        block.center = inner.center;
+      }
+      const bounds = packRows(blocks, aspect);
+      for (const block of blocks) {
+        for (const leaf of block.leaves) {
+          leaf.zone.x = block.left - bounds.w/2 + inset + leaf.left + leaf.w/2;
+          leaf.zone.y = block.top - bounds.h/2 + inset + leaf.top + (leaf.h+label)/2;
+        }
+      }
+      return bounds;
+    });
     const frames = [];
     for (const block of blocks) {
       const x = block.left - size.w / 2, y = block.top - size.h / 2;
@@ -173,8 +341,6 @@
       }
       for (const leaf of block.leaves) {
         leaf.zone.parentFrame = frame;
-        leaf.zone.x = x + inset + leaf.left + leaf.w / 2;
-        leaf.zone.y = y + inset + leaf.top + (leaf.h + label) / 2;
       }
       if (frame) {
         frame.outline = territoryOutline(frame, block.leaves);
@@ -182,6 +348,45 @@
       }
     }
     return { frames, w: size.w + 16, h: size.h + 16 };
+  }
+
+  function placeGroupsInRows(zones, configured, aspect, columns, arrange) {
+    const authored = configured.map(ids => ids.map(id => zones.get(id)).filter(Boolean)).filter(row => row.length);
+    const assigned = new Set(authored.flat());
+    const remaining = [...zones.values()].filter(zone => !assigned.has(zone));
+    const groupList = [...zones.values()];
+    const size = arrange([...authored, remaining], () => {
+      const rows = [...authored];
+      for (let i=0; i<remaining.length; i+=columns) rows.push(remaining.slice(i,i+columns));
+      const widths = rows.map(row => row.reduce((sum,g) => sum + 2*g.rx + 18, 0));
+      const heights = rows.map(row => Math.max(...row.map(g => 2*g.ry+29)));
+      const width = Math.max(...widths);
+      const height = heights.reduce((sum,h) => sum + h + 12, 0);
+      const stretch = clamp(aspect*height/width, .72, 1.52);
+      let y=0;
+      for (const [i,row] of rows.entries()) {
+        let x=(width-widths[i])/2;
+        for (const g of row) {
+          g.x=(x+g.rx+9-width/2)*stretch;
+          g.y=y+heights[i]/2-height/2;
+          x+=2*g.rx+18;
+        }
+        y+=heights[i]+12;
+      }
+      return { w:width*stretch+16, h:height+12, stretch };
+    }, (size, links) => {
+      const radii=groupList.map(zone => zone.rx);
+      for (const zone of groupList) zone.rx *= size.stretch;
+      settleGroups(groupList, links);
+      for (const [i,zone] of groupList.entries()) {
+        size.w=Math.max(size.w,2*(Math.abs(zone.x)+zone.rx+11));
+        size.h=Math.max(size.h,2*(Math.abs(zone.y)+zone.ry+21));
+        zone.rx=radii[i];
+      }
+      return size;
+    });
+    for (const zone of zones.values()) zone.rx *= size.stretch;
+    return size;
   }
   // The drawn contour's smallest normalized radius is .942. Its 84 polygon chords
   // contain the .94 ellipse (.942 × cos(π/84) > .94). This conservative disk test
@@ -195,6 +400,71 @@
       const f=limit/radial;
       p.x=g.x+dx*f;
       p.y=g.y+dy*f;
+    }
+  }
+  function segmentsCross(a,b,c,d) {
+    // Strict inequalities omit shared endpoints and tangencies.
+    const dx=b.x-a.x,dy=b.y-a.y,ex=d.x-c.x,ey=d.y-c.y;
+    const acx=c.x-a.x,acy=c.y-a.y;
+    const side=dx*acy-dy*acx;
+    if(side*(side+dx*ey-dy*ex)>=0)return false;
+    const other=ey*acx-ex*acy;
+    return other*(other+ex*dy-ey*dx)<0;
+  }
+
+  function swapCost(a,b,probes,references,stamp) {
+    // Movement away from stable seed positions has a small cost, so nearly
+    // equivalent layouts keep their orientation across story stops.
+    let cost=.20*(Math.hypot(a.x-a.ax,a.y-a.ay)+Math.hypot(b.x-b.ax,b.y-b.ay));
+    for(const person of [a,b])for(const e of person.links){
+      // A link between the two people has the same length after a swap.
+      if(e.a===a && e.b===b || e.a===b && e.b===a)continue;
+      const dx=e.a.x-e.b.x,dy=e.a.y-e.b.y;
+      cost+=Math.sqrt(dx*dx+dy*dy)*e.pull;
+    }
+    for(const e of probes)for(const f of references){
+      if(e.a===f.a || e.a===f.b || e.b===f.a || e.b===f.b)continue;
+      if(f.stamp===stamp && e.rank<f.rank)continue; // counted by the other probe
+      if(segmentsCross(e.a,e.b,f.a,f.b))cost+=10*e.visibility*f.visibility;
+    }
+    return cost;
+  }
+
+  // Springs can settle on crossed edges even when two people can trade
+  // places. Compare alternative slots inside each person's own territory.
+  function untanglePeople(locals, links) {
+    if(links.length<2)return;
+    const ordered=links.slice().sort((e,f)=>e.hash-f.hash);
+    // Small graphs use every tie. Two deterministic samples bound crossing
+    // checks on large graphs, including stars with high-degree protagonists.
+    const references=ordered.slice(0,64);
+    references.forEach((e,i)=>{e.rank=i;});
+    for(const members of locals.values())for(const p of members){
+      p.probes=p.links.length<=16?p.links:p.links.slice().sort((e,f)=>e.hash-f.hash).slice(0,16);
+    }
+    let stamp=0;
+    for(const people of locals.values()){
+      const n=people.length,alternatives=Math.min(n-1,3);
+      for(let pass=0;pass<2;pass++){
+        for(let i=0;i<n;i++){
+          const a=people[i];
+          if(!a.links.length)continue;
+          for(let offset=0;offset<alternatives;offset++){
+            const jump=1+(Math.floor((offset+.5*pass)*(n-1)/alternatives))%(n-1);
+            const b=people[(i+jump)%n],probes=[];
+            stamp++;
+            for(const p of [a,b])for(const e of p.probes)if(e.stamp!==stamp){
+              e.stamp=stamp;probes.push(e);
+            }
+            const before=swapCost(a,b,probes,references,stamp);
+            const ax=a.x,ay=a.y;
+            a.x=b.x;a.y=b.y;b.x=ax;b.y=ay;
+            if(swapCost(a,b,probes,references,stamp)+.08*Math.hypot(ax-a.x,ay-a.y)>=before){
+              b.x=a.x;b.y=a.y;a.x=ax;a.y=ay;
+            }
+          }
+        }
+      }
     }
   }
   // Only the small directional tracers animate once the graph has settled. The canvas
@@ -358,7 +628,7 @@
       this.ctx=canvas.getContext('2d',{alpha:true});canvas.style.touchAction='none';canvas.style.userSelect='none';canvas.style.cursor='grab';
       this.allEdges.forEach(e=>{for(const n of [source(e),target(e)])this.degree.set(n,(this.degree.get(n)||0)+(e.weight||1));});
       this.flowLayer=new FlowLayer(canvas,this.media);
-      this.actualZones=new Map();this.poseSeeds=new Map();this.emblemPaths=new Map();this.geometryCache=new Map();this.makeLanes();this.resize();this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas);this.input();
+      this.actualZones=new Map();this.poseSeeds=new Map();this.emblemPaths=new Map();this.geometryCache=new Map();this.groupOrderCache=new Map();this.makeLanes();this.resize();this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas);this.input();
     }
     bind(el,type,fn,opts){el.addEventListener(type,fn,opts);this.listeners.push(()=>el.removeEventListener(type,fn,opts));}
     safe(){
@@ -399,31 +669,26 @@
         g.ry = g.r * .81;
       }
       const families = (world?.groupParents ?? []).filter(family => family.groups.some(id => zones.has(id)));
+      const aspect = clamp(ratio, .47, 3.8);
+      const memberGroup = new Map(this.nodes.map(n => [n.id, n.group]));
+      const orderKey = this.w+'x'+this.h+'|'+this.nodeScope;
+      const arrange = (buckets, pack, settle) => orderGroups(buckets, pack,
+        this.groupOrderCache.has(orderKey) ? [] : groupAffinities(this.allEdges, zones, memberGroup),
+        aspect, this.groupOrderCache, orderKey, settle);
       if (families.length) {
-        const packed = placeNestedGroups(zones, families, clamp(ratio, .47, 3.8));
+        const packed = placeNestedGroups(zones, families, aspect, arrange);
         this.parentFrames = packed.frames;
         this.world = { w: packed.w, h: packed.h };
         this.layoutKey = 'nested-' + key + '-' + packed.w + 'x' + packed.h;
-      } else {
+      } else if (zones.size) {
         const configured = world?.groupRows?.[key] ?? [];
-        const assigned = new Set(configured.flat());
-        const remaining = [...zones.keys()].filter(id => !assigned.has(id));
         const columns = Math.max(1, Math.ceil(Math.sqrt(zones.size * Math.max(.5, ratio))));
-        const rows = [...configured];
-        for (let i=0; i<remaining.length; i+=columns) rows.push(remaining.slice(i,i+columns));
-        const populatedRows=rows.map(ids=>ids.map(d=>zones.get(d)).filter(Boolean)).filter(row=>row.length);
-        let maxW=0,totalH=0;const rs=populatedRows.map(list=>{
-          const hh=Math.max(15,...list.map(g=>2*g.ry+29));const width=list.reduce((s,g)=>s+2*g.rx+18,0);maxW=Math.max(maxW,width);const row={list,hh,width,top:totalH};totalH+=hh+12;return row;
-        });
-        const worldRatio=clamp(ratio,.47,3.8),xStretch=maxW?clamp(worldRatio*totalH/maxW,.72,1.52):1;
-        this.layoutKey=key+'-'+Math.round(xStretch*100);
-        this.world=zones.size?{w:maxW*xStretch+16,h:totalH+12}:{w:a.w,h:a.h};
-        for(const row of rs){
-          let x=(maxW-row.width)/2;
-          for(const g of row.list){
-            g.x=(x+g.rx+9-maxW/2)*xStretch;g.y=row.top+row.hh/2-totalH/2;g.rx*=xStretch; x+=2*g.rx/xStretch+18;
-          }
-        }
+        const packed = placeGroupsInRows(zones, configured, aspect, columns, arrange);
+        this.world = { w: packed.w, h: packed.h };
+        this.layoutKey = key+'-'+Math.round(packed.stretch*100);
+      } else {
+        this.world = {w:a.w,h:a.h};
+        this.layoutKey = key+'-empty';
       }
       this.positions = new Map();
       for (const g of zones.values()) {
@@ -433,7 +698,7 @@
           this.positions.set(n.id,{x:g.x+Math.cos(ang)*r*g.rx*.89,y:g.y+6+Math.sin(ang)*r*g.ry*.90});
         });
       }
-      this.solveLayout();
+      this.solveLayout(memberGroup);
       this.fitScale=Math.min(a.w/this.world.w,a.h/this.world.h);
       this.geometryCache.set(geometryKey,{zones:this.zones,parentFrames:this.parentFrames,positions:this.positions,world:this.world,strengths:this.strengths,links:this.charLinks});
       if(this.geometryCache.size>32)this.geometryCache.delete(this.geometryCache.keys().next().value);
@@ -443,8 +708,8 @@
       // Keys include weights so a custom scrubber can reuse a time label with changed evidence.
       return this.edges.map(e=>e.id+':'+weightOf(e)).join('|');
     }
-    solveLayout(){
-      const zones=[...this.zones.values()], byGroup=id=>this.byId.get(id)?.group;
+    solveLayout(memberGroup){
+      const zones=[...this.zones.values()];
       this.charLinks=connections(this.edges,id=>id);
       this.strengths=new Map();
       for(const {a,b,w} of this.charLinks)for(const id of [a,b])this.strengths.set(id,(this.strengths.get(id)||0)+w);
@@ -452,69 +717,55 @@
       // A hierarchy fixes the territories; individual characters still respond to
       // their current ties inside each territory.
       if (!this.parentFrames.length) {
-        const groupLinks=connections(this.edges,byGroup).map(({a,b,w})=>({
-          a:this.zones.get(a),b:this.zones.get(b),w:Math.log1p(w)
-        }));
-        for(const g of zones){g.y+=Math.sin((typeof g.d === 'number' ? g.d : hash(g.d)%97)*2.39+1)*g.ry*.25;}
-        for(let pass=0;pass<33;pass++){
-          for(const g of zones){g.fx=(g.ax-g.x)*.11;g.fy=(g.ay-g.y)*.11;g.mass=1;}
-          for(const {a,b,w} of groupLinks){
-            const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;
-            const clearance=(a.r+b.r)*.90;
-            const force=Math.max(0,1-clearance/d)*.085*w;
-            a.fx+=dx*force;a.fy+=dy*force;b.fx-=dx*force;b.fy-=dy*force;
-            a.mass+=w*.18;b.mass+=w*.18;
-          }
-          for(const g of zones){g.x+=g.fx/g.mass;g.y+=g.fy/g.mass;}
-          repelGroups(zones,.55+.45*Math.min(1,pass/24));
-        }
-        for(let pass=0;pass<14;pass++)repelGroups(zones);
+        const fullSeries = this.timeKey && this.nodeScope === '*' ?
+          groupAffinities(this.allEdges, this.zones, memberGroup) : null;
+        settleGroups(zones, groupAffinities(this.edges, this.zones, memberGroup), fullSeries);
       }
-      const points=new Map(),locals=new Map();
+      const points=new Map(),locals=new Map(),links=[];
       for(const g of zones){
         const members=[];
         for(const n of g.nodes){
-          const seed=this.positions.get(n.id),str=this.strengths.get(n.id)||0;
+          const seed=this.positions.get(n.id);
           const ax=g.x+(seed.x-g.ax),ay=g.y+(seed.y-g.ay);
-          const p={id:n.id,g,x:ax,y:ay,ax,ay,str,r:2.7+.7*Math.sqrt(this.degree.get(n.id)||1),extX:0,extY:0,extW:0};
+          const p={g,x:ax,y:ay,ax,ay,r:2.7+.7*Math.sqrt(this.degree.get(n.id)||1),links:[],mass:1};
           points.set(n.id,p);members.push(p);
         }
         locals.set(g.d,members);
       }
-      const internal=[];
       for(const {a:id,b:other,w} of this.charLinks){
         const a=points.get(id),b=points.get(other);
         if(!a||!b)continue;
-        if(a.g===b.g){
-          const gap=a.r+b.r+2+(.53*Math.min(a.g.rx,a.g.ry))/(.6+w);
-          internal.push({a,b,gap,k:.24+.08*Math.log1p(w)});
-        }else{
-          const dx=b.g.x-a.g.x,dy=b.g.y-a.g.y,d=Math.hypot(dx,dy)||1;
-          a.extX+=dx/d*w;a.extY+=dy/d*w;a.extW+=w;
-          b.extX-=dx/d*w;b.extY-=dy/d*w;b.extW+=w;
-        }
+        const internal=a.g===b.g;
+        const pull=Math.log1p(w);
+        const gap=internal?a.r+b.r+1+.25*Math.min(a.g.rx,a.g.ry)/(.6+w):0;
+        const k=internal ? .16+.75*pull : .10*pull;
+        // A local tie can be shortened across its entire length. Cross-group
+        // distances are already optimized at the territory level.
+        const edge={a,b,gap,k,pull:pull*(internal?3:1),internal,visibility:Math.min(1,w),hash:hash(JSON.stringify([id,other]))};
+        links.push(edge);a.links.push(edge);b.links.push(edge);
+        a.mass+=k;b.mass+=k;
       }
-      for(const p of points.values()){
-        // Cross-group ties draw endpoints to their shared boundary. Internal ties draw individuals together.
-        const lean=.57*p.extW/(2+p.extW);
-        p.tx=p.ax+(p.g.x-p.ax)*lean+(p.extW?p.extX/p.extW:0)*p.g.rx*lean;
-        p.ty=p.ay+(p.g.y-p.ay)*lean+(p.extW?p.extY/p.extW:0)*p.g.ry*lean;
-      }
-      for(let pass=0;pass<17;pass++){
-        for(const p of points.values()){p.fx=(p.tx-p.x)*.11;p.fy=(p.ty-p.y)*.11;}
-        for(const {a,b,gap,k} of internal){
-          const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,force=(d-gap)/d*k;
+      for(let pass=0;pass<22;pass++){
+        for(const p of points.values()){p.fx=(p.ax-p.x)*.09;p.fy=(p.ay-p.y)*.09;}
+        for(const {a,b,gap,k,internal} of links){
+          const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;
+          // Cross-territory ties pull toward the actual other endpoint. Bound
+          // their reach so distant groups cannot drag everyone to the same rim.
+          const span=internal?d-gap:Math.min(d,.48*Math.min(a.g.ry,b.g.ry));
+          const force=k*span/d;
           a.fx+=dx*force;a.fy+=dy*force;b.fx-=dx*force;b.fy-=dy*force;
         }
-        for(const p of points.values()){const mass=1+p.str*.10;p.x+=p.fx/mass;p.y+=p.fy/mass;}
+        for(const p of points.values()){p.x+=p.fx/p.mass;p.y+=p.fy/p.mass;}
         for(const ps of locals.values())separateCircles(ps,2);
         for(const p of points.values())confine(p,p.g);
       }
-      for(let pass=0;pass<5;pass++)for(const ps of locals.values()){separateCircles(ps,1);for(const p of ps)confine(p,p.g);}
+      untanglePeople(locals,links);
+      for(let pass=0;pass<18;pass++)for(const ps of locals.values()){separateCircles(ps,1);for(const p of ps)confine(p,p.g);}
       for(const [id,p] of points)this.positions.set(id,{x:p.x,y:p.y});
       // A filtered pair has no competing neighbors. Give their relationship room
       // to read, retaining the orientation of the pair on the previously visible map.
-      if(this.nodeScope!=='*' && zones.length===1 && this.nodes.length===2 && this.edges.length===1){
+      if(this.nodeScope!=='*' && zones.length===1 && this.nodes.length===2 && this.edges.length &&
+          this.edges.every(e => pairId(e) === pairId(this.edges[0]))){
         const e=this.edges[0],u=source(e),v=target(e),g=zones[0];
         const from=this.actual.get(u)||this.positions.get(u),to=this.actual.get(v)||this.positions.get(v);
         if(u!==v && from && to){
@@ -603,7 +854,7 @@
       this.nodes=view.nodeIds?this.allNodes.filter(n=>view.nodeIds.has(n.id)):this.allNodes;
       this.nodeScope=view.nodeIds?JSON.stringify(this.nodes.map(n=>n.id)):'*';
       this.edgeId=view.edgeId??null;this.focus=view.focus??null;this.group=view.group??null;this.era=view.era??0;this.edges=view.edges||this.allEdges;this.portraits=view.portraits||{};
-      this.selectedEdge=this.edgeId==null?null:this.edges.find(e=>e.id===this.edgeId);
+      this.makeLanes(view.pairs, view.relationshipId);
       this.layout();
       this.activity=new Map();
       for(const e of this.edges)for(const id of [source(e),target(e)])
@@ -615,34 +866,24 @@
       for(const e of this.edges)if(e.freshScene && this.timeKey){
         for(const id of [source(e),target(e)])this.sceneActors.set(id,(this.sceneActors.get(id)||0)+1);
       }
-      this.hasFresh=this.edges.some(e=>e.fresh||e.freshScene);this.pulseStart=performance.now();this.makeLanes();
+      this.hasFresh=this.edges.some(e=>e.fresh||e.freshScene);this.pulseStart=performance.now();
       const followTime=!this.userMoved && previousTime!==this.timeKey;
       if(opts.camera!==false || followTime){this.userMoved=false;this.fly(this.targetCamera());}else{this.fromPositions=this.media.matches?null:new Map(this.poseSeeds);this.poseStart=performance.now();this.request();}
     }
-    makeLanes(){
-      // Allocate the same canonical cross-section at both ends of a bundle.
-      // A mutual record gets two adjacent rails; separate semantic records get
-      // wider gaps, even if they connect exactly the same two characters.
-      const bundles=new Map();
-      for(const e of this.edges){
-        const [u,v]=[source(e),target(e)].sort();
-        const key=JSON.stringify([u,v]);
-        if(!bundles.has(key))bundles.set(key,[]);
-        bundles.get(key).push(e);
+    makeLanes(pairs = bundleEdges(this.edges), relationshipId = null){
+      this.selectedEdge = pairs.get(this.edgeId);
+      if (!this.selectedEdge && this.edgeId != null) {
+        const member = this.edges.find(e => e.id === this.edgeId);
+        if (member) this.selectedEdge = pairs.get(pairId(member));
       }
-      this.lanes=new Map();
-      for(const [key,bundle] of bundles){
-        bundle.sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-        const units=bundle.reduce((sum,e)=>sum+(e.mutual?2:1),0)+(bundle.length-1)*.7;
-        let slot=-(units-1)/2;
-        const bend=hash(key);
-        for(const e of bundle){
-          const orientation=source(e)<target(e)?1:-1;
-          const rails=[{direction:1,slot:slot*orientation}];
-          if(e.mutual)rails.push({direction:-1,slot:(slot+1)*orientation});
-          this.lanes.set(e.id,{rails,bend,orientation});
-          slot+=(e.mutual?2:1)+.7;
-        }
+      this.drawLanes = [];
+      this.relationshipId = relationshipId;
+      for (const pair of pairs.values()) {
+        const picked = pair === this.selectedEdge;
+        const rows = picked ? relationshipRows(pair) : [pair];
+        const bend = hash(pair.id);
+        rows.forEach((e, i) => this.drawLanes.push({e, picked, bend, count:rows.length,
+          orientation:source(e)<target(e)?1:-1, slot:i-(rows.length-1)/2}));
       }
     }
     setFlowEnabled(enabled){this.flowLayer.setEnabled(enabled);}
@@ -667,7 +908,7 @@
       const c=this.ctx,cam=this.motion;
       if(cam){const v=clamp((now-cam.start)/cam.duration,0,1),t=smooth(v);this.camera={x:mix(cam.from.x,cam.to.x,t),y:mix(cam.from.y,cam.to.y,t),k:Math.exp(mix(Math.log(cam.from.k),Math.log(cam.to.k),t))};if(v===1)this.motion=null;}
       const t=this.media.matches?1:ease(clamp((now-(this.poseStart??-1000))/560,0,1));
-      const z=this.camera.k/this.fitScale,k=this.camera.k,area=this.frameArea,detail=z>=1.55,focused=!!this.focus;
+      const z=this.camera.k/this.fitScale,k=this.camera.k,area=this.frameArea,detail=z>=1.55,focused=!!(this.focus||this.selectedEdge);
       this.nodeHits=[];this.edgeHits=[];this.zoneHits=[];this.actual.clear();this.poseSeeds.clear();
       c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.w,this.h);
       const vis=(x,y,r)=>x+r>=0&&y+r>=0&&x-r<=this.w&&y-r<=this.h;
@@ -712,7 +953,10 @@
         c.strokeStyle=col;c.globalAlpha=select?.68:focused?.44:.30;c.lineWidth=.85/Math.max(1,rx);c.stroke();c.restore();
       }
       const pos=new Map(),presentation=new Map(),emphasis=new Set();
-      if(this.edgeId!=null)for(const e of this.edges)if(e.id===this.edgeId){emphasis.add(source(e));emphasis.add(target(e));}
+      if(this.selectedEdge){
+        emphasis.add(source(this.selectedEdge));
+        emphasis.add(target(this.selectedEdge));
+      }
       for(const n of this.nodes){
         const seed=this.pose(n.id,t);if(!seed)continue;
         const drift=zoneDrift.get(n.group);
@@ -741,60 +985,57 @@
         this.actual.set(v.n.id,this.worldAt(v.s.x,v.s.y));
       }
       const smallScope=this.nodeScope!=='*' && this.nodes.length<=24;
-      const sparseTies=this.nodeScope!=='*' && this.edges.length<=4;
-      const pairCenter=smallScope && this.nodes.length===2 && this.edges.length===1 && this.zones.size===1 ? screenZones.values().next().value : null;
+      const sparseTies=this.nodeScope!=='*' && this.drawLanes.length<=4;
+      const pairCenter=smallScope && this.nodes.length===2 && this.zones.size===1 ? screenZones.values().next().value : null;
       const captions=[],flowGroups=new Map();
-      const edgePass=(e,priority)=>{
+      const edgePass=({e,picked,bend,orientation,slot,count},priority)=>{
         const s=source(e),tar=target(e),a=pos.get(s),b=pos.get(tar);
         if(!a||!b)return;
         if(Math.max(a.x,b.x)<-80||Math.min(a.x,b.x)>this.w+80||Math.max(a.y,b.y)<-80||Math.min(a.y,b.y)>this.h+80)return;
         const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
         if(len<2)return;
-        const picked=this.selectedEdge?.id===e.id,background=!!this.selectedEdge&&!picked;
+        const background=!!this.selectedEdge&&!picked;
+        const highlighted=picked && this.relationshipId===e.id;
         const sceneEdge=e.freshScene&&this.timeKey&&!focused&&!background;
         const weight=1+Math.log2(Math.max(1,e.weight||1));
         const active=clamp(e.activity??1,0,1);
         const tone=picked?1:(sceneEdge?.94:priority?.84:focused?.065:sparseTies?.79:detail?.42:.32)*(.25+.75*active);
-        const width=(picked?2.35:background?.72:sceneEdge?1.85:priority?1.4:sparseTies?1.3:detail?.90:.68)*Math.sqrt(weight);
-        const bundle=this.lanes.get(e.id),normalX=-dy/len,normalY=dx/len;
+        const width=(highlighted?3.2:picked?2.1:background?.72:sceneEdge?1.85:priority?1.4:sparseTies?1.3:detail?.90:.68)*Math.sqrt(weight);
+        const normalX=-dy/len,normalY=dx/len;
         const cross=this.byId.get(s)?.group!==this.byId.get(tar)?.group;
-        const arch=(bundle.bend%2===0?1:-1)*bundle.orientation*Math.min(cross?43:23,len*(cross?.118:.075));
-        // Sibling lanes use the same geometric spacing when one of them is selected.
-        const pairChosen=this.selectedEdge && [source(this.selectedEdge),target(this.selectedEdge)].every(n=>n===s||n===tar);
-        const spacing=Math.min(len*.22,pairChosen?23:detail||priority?18:11);
-        const bendBias=.42+((bundle.bend>>>5)%100)/620;
-        const fraction=bundle.orientation===1?bendBias:1-bendBias;
-        let captionLane;
-        for(const rail of bundle.rails){
-          const off=arch+rail.slot*spacing;
-          const mid={x:a.x+dx*fraction+normalX*off,y:a.y+dy*fraction+normalY*off};
-          const u=Math.hypot(mid.x-a.x,mid.y-a.y)||1,v=Math.hypot(mid.x-b.x,mid.y-b.y)||1;
-          const ar=presentation.get(s).r+1,br=presentation.get(tar).r+1;
-          let p={x:a.x+(mid.x-a.x)*ar/u,y:a.y+(mid.y-a.y)*ar/u};
-          let q={x:b.x+(mid.x-b.x)*br/v,y:b.y+(mid.y-b.y)*br/v};
-          if(rail.direction===-1)[p,q]=[q,p];
-          const lane={e,p,mid,q,direction:rail.direction};
-          c.strokeStyle=e.color||(palette.edge ?? '#b2bee4');c.fillStyle=c.strokeStyle;
-          c.globalAlpha=background?.077:tone;
-          c.lineWidth=width*(e.mutual?.87:1);
-          c.beginPath();c.moveTo(p.x,p.y);c.quadraticCurveTo(mid.x,mid.y,q.x,q.y);c.stroke();
-          if(!background){
-            const headSize=Math.min(len*.2,picked?8:priority||sceneEdge||sparseTies?6.6:detail?4.7:3.1);
-            arrow(c,q,Math.atan2(q.y-mid.y,q.x-mid.x),headSize);
-            if(!focused||priority||sceneEdge||picked){
-              const strength=picked?2:priority||sceneEdge||sparseTies?1:0;
-              const opacity=picked?1:strength===1?.93:active<.4?.28:.65;
-              cacheTracer(flowGroups,lane,strength,opacity);
-            }
+        const arch=(bend%2===0?1:-1)*orientation*Math.min(cross?43:23,len*(cross?.118:.075));
+        // Bound the entire fan when many predicates connect a pair on a small screen.
+        const spacing=Math.min(36,len*.3,Math.min(220,len)/Math.max(1,count-1));
+        const bendBias=.42+((bend>>>5)%100)/620;
+        const fraction=orientation===1?bendBias:1-bendBias;
+        const off=arch+slot*orientation*spacing;
+        const mid={x:a.x+dx*fraction+normalX*off,y:a.y+dy*fraction+normalY*off};
+        const u=Math.hypot(mid.x-a.x,mid.y-a.y)||1,v=Math.hypot(mid.x-b.x,mid.y-b.y)||1;
+        const ar=presentation.get(s).r+1,br=presentation.get(tar).r+1;
+        const p={x:a.x+(mid.x-a.x)*ar/u,y:a.y+(mid.y-a.y)*ar/u};
+        const q={x:b.x+(mid.x-b.x)*br/v,y:b.y+(mid.y-b.y)*br/v};
+        const lane={e,p,mid,q,direction:1};
+        c.strokeStyle=e.color||(palette.edge ?? '#b2bee4');c.fillStyle=c.strokeStyle;
+        c.globalAlpha=background?.077:picked&&this.relationshipId&&!highlighted?.42:tone;
+        c.lineWidth=width;
+        c.beginPath();c.moveTo(p.x,p.y);c.quadraticCurveTo(mid.x,mid.y,q.x,q.y);c.stroke();
+        if(!background){
+          const headSize=Math.min(len*.2,picked?8:priority||sceneEdge||sparseTies?6.6:detail?4.7:3.1);
+          arrow(c,q,Math.atan2(q.y-mid.y,q.x-mid.x),headSize);
+          if(e.mutual)arrow(c,p,Math.atan2(p.y-mid.y,p.x-mid.x),headSize);
+          if(!focused||priority||sceneEdge||picked){
+            const strength=picked?2:priority||sceneEdge||sparseTies?1:0;
+            const opacity=picked?1:strength===1?.93:active<.4?.28:.65;
+            cacheTracer(flowGroups,lane,strength,opacity);
+            if(e.mutual)cacheTracer(flowGroups,{...lane,p:q,q:p,direction:-1},strength,opacity);
           }
-          this.edgeHits.push(lane);
-          if(!captionLane)captionLane=lane;
         }
-        if(!background&&(picked||sparseTies||priority&&len>70))captions.push({...captionLane,len,picked,width:weight});
+        this.edgeHits.push(lane);
+        if(!background&&(picked||sparseTies||priority&&len>70))captions.push({...lane,len,picked,highlighted,width:weight});
       };
-      for(const e of this.edges)if(e!==this.selectedEdge&&(!focused||source(e)!==this.focus&&target(e)!==this.focus))edgePass(e,false);
-      if(focused)for(const e of this.edges)if(e!==this.selectedEdge&&(source(e)===this.focus||target(e)===this.focus))edgePass(e,true);
-      if(this.selectedEdge)edgePass(this.selectedEdge,true);
+      for(const lane of this.drawLanes)if(!lane.picked&&(!focused||source(lane.e)!==this.focus&&target(lane.e)!==this.focus))edgePass(lane,false);
+      if(focused)for(const lane of this.drawLanes)if(!lane.picked&&(source(lane.e)===this.focus||target(lane.e)===this.focus))edgePass(lane,true);
+      if(this.selectedEdge)for(const lane of this.drawLanes)if(lane.picked)edgePass(lane,true);
       c.globalAlpha=1;
       for (const frame of this.parentFrames) {
         const center = this.screen(frame.center);
@@ -908,17 +1149,17 @@
         if(!selected&&focused&&!near&&!isEndpoint&&!smallScope)continue;
         occupied.push(box);c.textAlign='center';c.lineJoin='round';c.lineWidth=4;c.strokeStyle=(palette.outline ?? '#151b30f2');c.strokeText(desc,x,y);c.fillStyle=selected||isScene||isEndpoint?(palette.highlight ?? '#f0e9ff'):(palette.text ?? '#e4e9f8');c.fillText(desc,x,y);
       }
-      captions.sort((a,b)=>Number(b.picked)-Number(a.picked)||b.width-a.width);
+      captions.sort((a,b)=>Number(b.highlighted)-Number(a.highlighted)||Number(b.picked)-Number(a.picked)||b.width-a.width);
       for(const row of captions){
         const {e,p,mid,q,picked}=row;
         if(!picked && this.ties.size>10&&occupied.filter(o=>o.caption).length>=4)continue;
         const text=e.label||'';c.font='11px '+sans;const width=c.measureText(text).width+8;
         if(!text||!pairCenter&&width>Math.hypot(p.x-q.x,p.y-q.y)*.86)continue;
         let center,box;
-        const slots=sparseTies?[.54,.38,.69,.27,.79]:[.54];
+        const slots=picked||sparseTies?[.54,.38,.69,.27,.79]:[.54];
         for(const t of slots){
           const pt=at(p,mid,q,t),candidate={x:pt.x-width/2,y:pt.y-8,w:width,h:16,caption:true};
-          if(!picked&&occupied.some(o=>o.x<candidate.x+candidate.w&&o.x+o.w>candidate.x&&o.y<candidate.y+candidate.h&&o.y+o.h>candidate.y))continue;
+          if(occupied.some(o=>o.x<candidate.x+candidate.w&&o.x+o.w>candidate.x&&o.y<candidate.y+candidate.h&&o.y+o.h>candidate.y))continue;
           center=pt;box=candidate;break;
         }
         if(!box)continue;
@@ -934,8 +1175,29 @@
       for(const v of this.nodeHits){const d=Math.hypot(x-v.x,y-v.y);const min=this.focus?13:Math.min(10,4+this.camera.k*2);if(d<=Math.max(v.r+4,min)&&d<best){best=d;node=v.n;}}
       if(node)return{kind:'node',value:node.id};
       for(const z of this.zoneHits){if(Math.abs(x-z.x)<=z.w/2&&Math.abs(y-z.y)<12)return{kind:'group',value:z.g.d};}
-      let edge=null;best=this.focus?9:5;
-      for(const e of this.edgeHits){if(e.box){const b=e.box;if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)return{kind:'edge',value:e.e};continue}if(x<Math.min(e.p.x,e.mid.x,e.q.x)-best||x>Math.max(e.p.x,e.mid.x,e.q.x)+best||y<Math.min(e.p.y,e.mid.y,e.q.y)-best||y>Math.max(e.p.y,e.mid.y,e.q.y)+best)continue;let last=e.p;for(let i=1;i<=8;i++){const p=at(e.p,e.mid,e.q,i/8),d=distSegment(x,y,last,p);if(d<best){best=d;edge=e.e;}last=p;}}
+      let edge=null, selected=false;
+      const radius=this.focus?9:5;
+      best=radius;
+      for(const hit of this.edgeHits){
+        if(hit.box){
+          const b=hit.box;
+          if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)return{kind:'edge',value:hit.e};
+          continue;
+        }
+        const {p,mid,q,e}=hit;
+        const detail=e.pairId!=null;
+        if(selected&&!detail)continue;
+        const limit=detail&&!selected?radius:best;
+        if(x<Math.min(p.x,mid.x,q.x)-limit||x>Math.max(p.x,mid.x,q.x)+limit||
+          y<Math.min(p.y,mid.y,q.y)-limit||y>Math.max(p.y,mid.y,q.y)+limit)continue;
+        let last=p,distance=limit;
+        for(let i=1;i<=8;i++){
+          const point=at(p,mid,q,i/8);
+          distance=Math.min(distance,distSegment(x,y,last,point));
+          last=point;
+        }
+        if(distance<limit){best=distance;edge=e;selected=detail;}
+      }
       if(edge)return{kind:'edge',value:edge};
       for(const z of this.zoneHits){if(((x-z.center.x)/z.rx)**2+((y-z.center.y)/z.ry)**2<1)return{kind:'group',value:z.g.d};}
       return null;
@@ -960,5 +1222,6 @@
     }
     destroy(){this.flowLayer.destroy();this.observer.disconnect();this.listeners.forEach(fn=>fn());cancelAnimationFrame(this.frame);for(const im of this.images.values())im.onload=null;this.images.clear();}
   }
+  Object.assign(Universe, {pairId, bundleEdges, relationshipRows});
   window.Universe=Universe;
 })();

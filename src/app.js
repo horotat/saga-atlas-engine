@@ -58,7 +58,7 @@ Vue.createApp({
   data() {
     return {
       atlas, rosterSize:roster.length, chapters, nodes, storyStops:Vue.markRaw(storyStops), timeValue:0, legend:AtlasRelations.legend, focus:null, group:null, edge:null,
-      playing:false, trail:[], sheet:'', query:'', full:false, fullSupported:false,
+      relationshipId:null, playing:false, trail:[], sheet:'', query:'', full:false, fullSupported:false,
       groups, groupSections, filters:AtlasFilters.createDefaults(), flowEnabled:true, reduceMotion:false,
       announce:atlas.allLabel
     };
@@ -77,8 +77,10 @@ Vue.createApp({
       };
     },
     visibleFrame() { return this.frameAt(this.currentBeat); },
+    visiblePairs() { return Vue.markRaw(Universe.bundleEdges(this.visibleFrame.edges)); },
+    relationshipRows() { return this.edge ? Universe.relationshipRows(this.edge) : []; },
     visiblePeopleCount() { return this.visibleFrame.nodeIds?.size ?? roster.length; },
-    visibleEdgeCount() { return this.visibleFrame.edges.length; },
+    visibleEdgeCount() { return this.visiblePairs.size; },
     visibleSummary() {
       const people = this.visiblePeopleCount, ties = this.visibleEdgeCount;
       if (!people) return 'No matching connections';
@@ -119,7 +121,9 @@ Vue.createApp({
     },
     neighbors() {
       if (!this.focus) return [];
-      return (this.visibleFrame.incident.get(this.focus)||[]).map(edge => {
+      const pairs = new Set((this.visibleFrame.incident.get(this.focus)||[]).map(Universe.pairId));
+      return [...pairs].map(id => {
+        const edge = this.visiblePairs.get(id);
         const n = edge.source === this.focus ? edge.target : edge.source;
         const arrow = edge.mutual ? '↔' : edge.source === this.focus ? '→' : '←';
         return {n, edge, label:arrow+' '+edge.label};
@@ -168,14 +172,15 @@ Vue.createApp({
     bio(n) {return bios[n] || '';},
     portrait(n) {return portraitPath(n,this.era);},
     remember() {
-      this.trail.push({timeValue:this.timeValue,focus:this.focus,group:this.group,edge:this.edge,filters:this.filters});
+      this.trail.push({timeValue:this.timeValue,focus:this.focus,group:this.group,edge:this.edge,relationshipId:this.relationshipId,filters:this.filters});
       if (this.trail.length>80) this.trail.shift();
     },
     render(camera, fit=false) {
       this.$nextTick(() => {
         universe.setView({
         era:this.era,time:this.currentBeat,focus:this.focus,group:this.group,edgeId:this.edge?.id||null,
-        edges:this.visibleFrame.edges,nodeIds:this.visibleFrame.nodeIds,portraits:portraitsByEra[this.era]
+        edges:this.visibleFrame.edges,pairs:this.visiblePairs,relationshipId:this.relationshipId,
+        nodeIds:this.visibleFrame.nodeIds,portraits:portraitsByEra[this.era]
         },{camera});
         if(fit) universe.fit();
       });
@@ -198,12 +203,25 @@ Vue.createApp({
       this.group=d;this.focus=null;this.edge=null;
       this.render(true);
     },
-    openEdge(edge) {
-      const visible = edge && this.visibleFrame.byId.get(edge.id);
+    openEdge(edge, record = null) {
+      const visible = edge && this.visiblePairs.get(edge.pairId ?? Universe.pairId(edge));
       if (!visible) return;
-      this.stop();this.remember();this.edge=Vue.markRaw(visible);
-      this.render(true);
-      this.announce=edge.source+' '+edge.label+' '+edge.target;
+      const rows = Universe.relationshipRows(visible);
+      const selectedRow = edge.pairId ? edge : rows.find(row => row.records.includes(record));
+      const relationshipId = selectedRow?.id ?? (rows.length === 1 ? rows[0].id : null);
+      if (this.edge === visible && this.relationshipId === relationshipId) return;
+      const framePair = this.edge?.id !== visible.id;
+      this.stop();this.remember();this.edge=Vue.markRaw(visible);this.relationshipId=relationshipId;
+      this.render(framePair);
+      if (relationshipId) this.$nextTick(() => {
+        this.$refs.inspector?.querySelector('.predicate-choice[aria-expanded="true"]')?.scrollIntoView({block:'nearest'});
+      });
+      this.announce=visible.source+' and '+visible.target+', '+visible.label;
+    },
+    toggleRelationship(row) {
+      if (this.relationshipId !== row.id) { this.openEdge(row); return; }
+      this.relationshipId = null;
+      this.render(false);
     },
     clearSelection() {
       this.stop();
@@ -286,7 +304,10 @@ Vue.createApp({
     },
     reconcileSelection() {
       const frame = this.visibleFrame;
-      if (this.edge) this.edge = frame.byId.get(this.edge.id) || null;
+      if (this.edge) {
+        this.edge = this.visiblePairs.get(this.edge.id) || null;
+        if (this.relationshipId && !this.relationshipRows.some(row => row.id === this.relationshipId)) this.relationshipId = null;
+      }
       if (!frame.nodeIds) return;
       if (this.focus && !frame.nodeIds.has(this.focus)) this.focus = null;
       if (this.group !== null && !this.visibleGroups.has(this.group)) this.group = null;

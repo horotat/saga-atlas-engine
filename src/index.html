@@ -61,11 +61,19 @@
         <button class="dismiss" @click="clearSelection" aria-label="Close selection" title="Close selection"><svg aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
         <template v-if="edge">
           <div class="inset">
-            <div class="eyeline">Relationship</div><h2>{{edge.label}}</h2>
+            <div class="eyeline">Connection</div><h2>{{relationshipRows.length===1 ? relationshipRows[0].label : relationshipRows.length+' relationships'}}</h2>
             <div class="endpoints"><button @click="selectPerson(edge.source)">{{edge.source}}</button><span>{{edge.mutual?'↔':'→'}}</span><button @click="selectPerson(edge.target)">{{edge.target}}</button></div>
-            <details class="fold"><summary>{{edge.records.length}} indexed {{edge.records.length===1?'record':'records'}}<svg aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
-              <div class="row-scroll"><section v-for="e in edge.records" class="fact"><button v-if="recordStop(e)" class="timestamp" @click="goToStop(recordStop(e))">{{chapters[+e[2]].short}} · {{storyStops[recordStop(e)-1].title}}<span v-if="recordContext(e)">Period context</span></button><small v-else>{{chapters[+e[2]].short}}</small><p>{{e[0]}} · {{e[3]}} · {{e[1]}}</p></section></div>
-            </details>
+            <div class="pair-evidence" aria-label="Relationships and supporting records">
+              <section v-for="(row,i) in relationshipRows" :key="row.id" class="fact">
+                <button class="predicate-choice" @click="toggleRelationship(row)" :aria-expanded="relationshipId===row.id" :aria-controls="'pair-records-'+i">
+                  <strong><i aria-hidden="true" :style="{background:row.color}"></i>{{row.label}}</strong>
+                  <small>{{row.source}} {{row.mutual?'↔':'→'}} {{row.target}} · {{row.records.length}} {{row.records.length===1?'record':'records'}}</small>
+                </button>
+                <div :id="'pair-records-'+i" v-show="relationshipId===row.id">
+                  <section v-for="e in row.records" class="fact"><button v-if="recordStop(e)" class="timestamp" @click="goToStop(recordStop(e))">{{chapters[+e[2]].short}} · {{storyStops[recordStop(e)-1].title}}<span v-if="recordContext(e)">Period context</span></button><small v-else>{{chapters[+e[2]].short}}</small><p>{{e[0]}} · {{e[3]}} · {{e[1]}}</p></section>
+                </div>
+              </section>
+            </div>
             <details v-if="pairHistory.length>1" class="fold"><summary>Through the eras<svg aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary><div class="row-scroll"><section class="fact" v-for="h in pairHistory"><button class="timestamp" @click="goToStop(h.index)">{{h.name}}</button><p v-for="e in h.events">{{e.source}} {{e.mutual?'↔':'→'}} {{e.target}} · {{e.label}}</p></section></div></details>
           </div>
         </template>
@@ -115,14 +123,14 @@
               <div v-if="beatEvents.some(e=>!e.context)" class="event-changes"><h3>Connections at this moment</h3>
                 <div class="event-tie" v-for="e in beatEvents.filter(e=>!e.context)">
                   <button @click="$refs.beatNote.open=false;selectPerson(e.source)" :aria-label="'Explore '+e.source">{{e.source}}</button>
-                  <button @click="$refs.beatNote.open=false;openEdge(e.edge)" class="predicate" :aria-label="'Read relationship: '+e.label">{{e.mutual?'↔':'→'}} {{e.label}}</button>
+                  <button @click="$refs.beatNote.open=false;openEdge(e.edge,e.record)" class="predicate" :aria-label="'Read relationship: '+e.label">{{e.mutual?'↔':'→'}} {{e.label}}</button>
                   <button @click="$refs.beatNote.open=false;selectPerson(e.target)" :aria-label="'Explore '+e.target">{{e.target}}</button>
                 </div>
               </div>
               <details v-if="beatEvents.some(e=>e.context)" class="period-context"><summary>{{beatEvents.filter(e=>e.context).length}} period-context records <svg aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
                 <div class="event-tie" v-for="e in beatEvents.filter(e=>e.context)">
                   <button @click="$refs.beatNote.open=false;selectPerson(e.source)">{{e.source}}</button>
-                  <button @click="$refs.beatNote.open=false;openEdge(e.edge)" class="predicate">{{e.mutual?'↔':'→'}} {{e.label}}</button>
+                  <button @click="$refs.beatNote.open=false;openEdge(e.edge,e.record)" class="predicate">{{e.mutual?'↔':'→'}} {{e.label}}</button>
                   <button @click="$refs.beatNote.open=false;selectPerson(e.target)">{{e.target}}</button>
                 </div>
               </details>
@@ -210,7 +218,7 @@
       </div>
     </template>
     <template v-if="sheet==='guide'"><div class="eyeline">Atlas guide</div><h2 id="sheet-title">Exploring {{atlas.setting}}</h2><div class="guide-scroll"><p>Pinch or use the zoom controls to move from the whole universe to individual characters. Tap a character, group or connection to follow it. The target button fits the map back on screen.</p>
-      <h3>Reading the lines</h3><p>Arrowheads point from the character acting to the character affected. A shared tie runs both ways. Its two parallel rails carry tracers in opposite directions. A one-way tie carries tracers toward the person affected. Two different actions in opposite directions keep their own labels. Line width counts the records supporting the visible tie. You can pause flow in Filters while keeping the arrowheads visible.</p>
+      <h3>Reading the lines</h3><p>Each line connects two characters. More visible records make the line thicker. Arrowheads show which way the actions run. A line with arrows at both ends can represent a shared relationship or different actions in opposite directions. Select a line to see each relationship on its own curve. Select a relationship in the panel to read its records and highlight its curve. You can pause the moving tracers in Filters.</p>
       <div class="legend"><span v-for="k in legend"><i :style="{background:k.color}"></i>{{k.name}}</span></div>
       <h3>Filtering the map</h3><p>Choose relationship types, direction or group to show matching people and ties. Selecting a group includes ties touching it. Isolating a group from its roster shows its internal ties. Within-group and cross-group filters compare known group memberships.</p>
       <h3>Story time</h3><p>Drag the slider or use Previous and Next to step through the story. On a keyboard, use the arrow keys to step, Home for all eras and End for the final moment. Positions follow narrative order. Each era segment spans its indexed story moments, so equal distances on the slider can represent different amounts of fictional time. Records accumulate within each story period. A new period starts its own sequence. Brighter ties mark the selected moment. “Period context” identifies ties placed broadly within an era. A placement can mark when a past connection is revealed. Records in the same scene may share a stop without a known order.</p>

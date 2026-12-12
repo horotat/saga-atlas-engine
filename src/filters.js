@@ -50,7 +50,8 @@
       if (geography !== 'all' && (a === unknownGroup || b === unknownGroup || (geography === 'within') !== (a === b))) continue;
       if (isolate?.kind === 'person' && source !== isolate.id && target !== isolate.id) continue;
       if (isolate?.kind === 'group' && (a !== isolate.id || b !== isolate.id)) continue;
-      if (isolate?.kind === 'pair' && edge.id !== isolate.id) continue;
+      if (isolate?.kind === 'pair' && edge.id !== isolate.id &&
+          JSON.stringify([source, target].sort()) !== isolate.id) continue;
 
       let group = edge;
       if (categorySet.size) {
