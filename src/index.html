@@ -82,7 +82,7 @@
           </div>
         </template>
         <template v-else>
-          <div class="inset"><div class="eyeline">{{atlas.groupLabel}} roster</div><h2 class="group-heading"><group-emblem :group="group"></group-emblem><span>{{groupName(group)}}</span></h2>
+          <div class="inset"><div class="eyeline"><template v-if="parentOfGroup(group)"><button class="parent-link" :aria-label="'Browse ' + parentOfGroup(group).name" @click="showSheet('search', parentOfGroup(group).name)">{{parentOfGroup(group).name}}</button> · </template>{{atlas.groupLabel}} roster</div><h2 class="group-heading"><group-emblem :group="group"></group-emblem><span>{{groupName(group)}}</span></h2>
             <p class="group-industry">{{emblem(group).industry}}</p>
             <details class="fold" v-if="groupRoster.length"><summary>{{groupRoster.length}} indexed {{groupRoster.length===1?'character':'characters'}}<svg aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
               <div class="row-scroll"><button class="roster-link" v-for="n in groupRoster" @click="selectPerson(n)">{{n}}</button></div></details>
@@ -157,9 +157,17 @@
     <button class="dismiss" @click="closeSheet" aria-label="Close panel"><svg aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
     <template v-if="sheet==='search'"><div class="eyeline">{{atlas.title}}</div><h2 id="sheet-title">Find in {{atlas.setting}}</h2>
       <label class="search-field"><svg aria-hidden="true" focusable="false"><use href="#i-search"/></svg><input ref="searchInput" type="search" v-model="query" :placeholder="'Name or '+atlas.groupLabel.toLowerCase()" :aria-label="'Character or '+atlas.groupLabel.toLowerCase()" autocomplete="off"></label>
-      <div class="results"><template v-if="groupMatches.length"><h3>{{atlas.groupPlural}}</h3><div class="group-list"><button v-for="d in groupMatches" :key="d" :title="emblem(d).caption" :aria-label="groupName(d)+' · '+emblem(d).industry" @click="selectGroup(d)"><group-emblem :group="d"></group-emblem>{{groupName(d)}}</button></div></template>
+      <div class="results"><template v-if="matchingGroupSections.length">
+        <h3>{{atlas.groupPlural}}</h3>
+        <div v-for="section in matchingGroupSections" :key="section.groups[0]" role="group" :aria-label="section.name || atlas.groupPlural">
+          <h4 v-if="section.name" class="group-section-title">{{section.name}}</h4>
+          <div class="group-list">
+            <button v-for="d in section.groups" :key="d" :title="emblem(d).caption" :aria-label="[groupName(d), emblem(d).industry].filter(Boolean).join(' · ')" @click="selectGroup(d)"><group-emblem :group="d"></group-emblem>{{groupName(d)}}</button>
+          </div>
+        </div>
+      </template>
       <h3 v-if="matches.length">Characters <small>{{matches.length}}</small></h3><button class="search-row" v-for="n in matches" :key="n" @click="selectPerson(n)"><span>{{n}}</span><small><group-emblem :group="groupOf(n)"></group-emblem>{{groupName(groupOf(n))}}</small></button>
-      <div v-if="!matches.length && !groupMatches.length"><p>No matching characters or {{atlas.groupPlural.toLowerCase()}}.</p><button v-if="filterCount" class="search-all" @click="clearFilters">Search {{atlas.allLabel}}</button></div></div>
+      <div v-if="!matches.length && !matchingGroupSections.length"><p>No matching characters or {{atlas.groupPlural.toLowerCase()}}.</p><button v-if="filterCount" class="search-all" @click="clearFilters">Search {{atlas.allLabel}}</button></div></div>
     </template>
     <template v-if="sheet==='filters'">
       <div class="eyeline">{{atlas.title}}</div><h2 id="sheet-title">Filters</h2>
@@ -181,7 +189,11 @@
         <div class="filter-group group-filter">
           <label for="link-group">Connections touching a {{atlas.groupLabel.toLowerCase()}}</label>
           <select id="link-group" :value="filters.group===null?'':String(filters.group)" @change="setFilter('group',$event.target.value===''?null:groupId($event.target.value))">
-            <option value="">All {{atlas.groupPlural.toLowerCase()}}</option><option v-for="d in groups" :key="d" :value="String(d)">{{groupName(d)}}</option>
+            <option value="">All {{atlas.groupPlural.toLowerCase()}}</option>
+            <template v-for="section in groupSections" :key="section.groups[0]">
+              <optgroup v-if="section.name" :label="section.name"><option v-for="d in section.groups" :key="d" :value="String(d)">{{groupName(d)}}</option></optgroup>
+              <option v-else v-for="d in section.groups" :key="d" :value="String(d)">{{groupName(d)}}</option>
+            </template>
           </select>
         </div>
         <fieldset class="filter-group"><legend>Direction</legend><div class="choice-strip">

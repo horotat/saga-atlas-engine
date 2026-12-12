@@ -27,6 +27,15 @@ const frames = [buildFrame(0), ...storyStops.map(s => buildFrame(s.index))];
 const groups = atlas.groups.map(group => group.id);
 const groupDetails = new Map(atlas.groups.map(group => [group.id, group]));
 const groupName = id => groupDetails.get(id).name;
+const groupParents = atlas.groupParents ?? [];
+const parentByGroup = new Map();
+for (const parent of groupParents) {
+  for (const id of parent.groups) parentByGroup.set(id, parent);
+}
+const groupSections = [
+  ...groupParents.map(parent => ({ name:parent.name, groups:parent.groups })),
+  { name:groupParents.length ? 'Other ' + atlas.groupPlural.toLowerCase() : '', groups:groups.filter(id => !parentByGroup.has(id)) }
+].filter(section => section.groups.length);
 const portraitPath = (name, era) => atlas.portrait?.(name, era) ?? null;
 const portraitsByEra = chapters.map((_, era) =>
   Object.fromEntries(roster.map(name => [name, portraitPath(name, era)]))
@@ -50,7 +59,7 @@ Vue.createApp({
     return {
       atlas, rosterSize:roster.length, chapters, nodes, storyStops:Vue.markRaw(storyStops), timeValue:0, legend:AtlasRelations.legend, focus:null, group:null, edge:null,
       playing:false, trail:[], sheet:'', query:'', full:false, fullSupported:false,
-      groups, filters:AtlasFilters.createDefaults(), flowEnabled:true, reduceMotion:false,
+      groups, groupSections, filters:AtlasFilters.createDefaults(), flowEnabled:true, reduceMotion:false,
       announce:atlas.allLabel
     };
   },
@@ -126,13 +135,17 @@ Vue.createApp({
       const visible = this.visibleFrame.nodeIds;
       return roster.filter(n => (!visible || visible.has(n)) && searchText(n).includes(term));
     },
-    groupMatches() {
+    matchingGroupSections() {
       const term = searchText(this.query);
-      return groups.filter(d => {
-        if (this.visibleGroups && !this.visibleGroups.has(d)) return false;
-        const { name, industry = '', label = '', short = '' } = groupDetails.get(d);
-        return [name, industry, label, short].some(text => searchText(text).includes(term));
-      });
+      return groupSections.map(section => {
+        const parentMatch = searchText(section.name).includes(term);
+        const matches = section.groups.filter(id => {
+          if (this.visibleGroups && !this.visibleGroups.has(id)) return false;
+          const { name, industry = '', label = '', short = '' } = groupDetails.get(id);
+          return parentMatch || [name, industry, label, short].some(text => searchText(text).includes(term));
+        });
+        return { name:section.name, groups:matches };
+      }).filter(section => section.groups.length);
     },
     pairHistory() {
       if (!this.edge) return [];
@@ -150,6 +163,7 @@ Vue.createApp({
     recordContext(row) { return row[5]; },
     groupId(value) { return groups.find(id => String(id) === value) ?? null; },
     emblem(d) { return groupDetails.get(d); },
+    parentOfGroup(id) { return parentByGroup.get(id); },
     groupName, groupOf(n) { return nodes[n]; },
     bio(n) {return bios[n] || '';},
     portrait(n) {return portraitPath(n,this.era);},
@@ -261,9 +275,9 @@ Vue.createApp({
       };
       playClock = requestAnimationFrame(advance);
     },
-    showSheet(kind) {
+    showSheet(kind, query = '') {
       if (kind !== 'filters') this.stop();
-      this.query='';this.sheet=kind;
+      this.query=query;this.sheet=kind;
       this.$nextTick(()=>{
         const dialog=this.$refs.sheetDialog;
         if(!dialog.open)dialog.showModal();

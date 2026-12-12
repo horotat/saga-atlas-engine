@@ -9,7 +9,7 @@ An interactive map for stories with characters, relationships, time, and groups 
 With Node.js 22 or later, build the original four-character example and serve it locally:
 
 ```sh
-git clone --branch v0.1.0 https://github.com/horotat/saga-atlas-engine.git
+git clone --branch v0.2.0 https://github.com/horotat/saga-atlas-engine.git
 cd saga-atlas-engine
 node build.mjs
 python3 -m http.server 8000 --directory dist
@@ -22,7 +22,7 @@ Open [the local atlas](http://localhost:8000/), choose a moment on the timeline,
 From your own project directory, install the packaged CLI from GitHub Releases. The package includes the renderer and an editable example world.
 
 ```sh
-npm install --save-dev https://github.com/horotat/saga-atlas-engine/releases/download/v0.1.0/saga-atlas-engine-0.1.0.tgz
+npm install --save-dev https://github.com/horotat/saga-atlas-engine/releases/download/v0.2.0/saga-atlas-engine-0.2.0.tgz
 cp -R node_modules/saga-atlas-engine/example world
 npx saga-atlas ./world ./dist
 ```
@@ -41,6 +41,21 @@ Run `node build.mjs /path/to/world /path/to/empty/output`. Use the example as a 
 - `theme.css` for the background, palette, and typography. Start with the example tokens and override the values. Keep optional assets and any web fonts in the world folder.
 - `head.html`, `brand.html`, and `guide.html` for metadata, visual identity, and supplementary guide content. Empty fragments are fine.
 - `build.json` listing world scripts in their loading order. Any paths used by the app should be relative to the generated page so it works at a subpath.
+
+### Group several circles under one parent
+
+Use `groupParents` on `window.AtlasWorld` to enclose related groups on the map. For example, a school can contain houses and staff at the same level:
+
+```js
+groupParents: [{
+  id: 'school',
+  name: 'School',
+  groups: ['north-house', 'south-house', 'staff'],
+  color: '#b8a5db'
+}]
+```
+
+List IDs from the world's `groups` array, using their original string or numeric type. Give each child at most one parent. Characters keep their individual group assignments in `nodes`, and groups outside a parent appear independently. Worlds can omit `groupParents` to use a flat map.
 
 ## License
 

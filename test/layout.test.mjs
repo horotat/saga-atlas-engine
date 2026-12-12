@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 
-test('Lantern Coast renders its named guilds and their connected characters', async () => {
+async function renderExample(width, height, groupParents) {
   const noop = () => {};
   const context = vm.createContext({
     performance,
@@ -14,21 +14,34 @@ test('Lantern Coast renders its named guilds and their connected characters', as
     cancelAnimationFrame: noop
   });
   context.window = context;
-  for (const file of ['../example/world.js', '../src/universe.js']) {
-    vm.runInContext(await readFile(new URL(file, import.meta.url), 'utf8'), context);
-  }
+  await load('../example/world.js');
   const world = context.AtlasWorld;
+  world.groupParents = groupParents;
+  await load('../src/universe.js');
+  async function load(path) {
+    vm.runInContext(await readFile(new URL(path, import.meta.url), 'utf8'), context);
+  }
   const nodes = Object.entries(world.nodes).map(([name, group]) => ({ id: name, name, group }));
   const edges = world.records.map(([source, target], id) => ({ id, source, target, weight: 1 }));
-  const drawing = new Proxy({ measureText: text => ({ width: text.length * 7 }) }, {
+  const labels = [];
+  const drawing = new Proxy({
+    measureText: text => ({ width: text.length * 7 }),
+    fillText: text => labels.push(text)
+  }, {
     get: (target, key) => target[key] ?? noop
   });
   const canvas = Object.assign(new EventTarget(), {
     style: {},
     getContext: () => drawing,
-    getBoundingClientRect: () => ({ width: 900, height: 650 })
+    getBoundingClientRect: () => ({ width, height })
   });
   const atlas = new context.Universe(canvas, { nodes, edges });
+  return { atlas, world, nodes, labels };
+}
+
+test('Lantern Coast renders its named guilds and their connected characters', async () => {
+  const { atlas, world, nodes } = await renderExample(900, 650);
+  assert.equal(atlas.parentFrames.length, 0);
   assert.equal(atlas.zoneHits.length, world.groups.length);
   assert.equal(atlas.nodeHits.length, nodes.length);
   for (const hit of atlas.nodeHits) {
@@ -36,3 +49,45 @@ test('Lantern Coast renders its named guilds and their connected characters', as
   }
   atlas.destroy();
 });
+
+for (const [width, height] of [[1200, 800], [375, 700]]) {
+  test(`parent territories contain only their visible guilds at ${width} × ${height}`, async () => {
+    const parent = { id: 'shore', name: 'Shore Guilds', groups: ['lighthouse', 'harbor'] };
+    const { atlas, labels } = await renderExample(width, height, [parent]);
+    function verifyTerritory() {
+      const [frame] = atlas.parentFrames;
+      assert.equal(atlas.parentFrames.length, 1);
+      const left = frame.x, right = frame.x + frame.w, top = frame.y, bottom = frame.y + frame.h;
+      for (const zone of atlas.zones.values()) {
+        const rx = zone.rx * 1.058, ry = zone.ry * 1.058;
+        if (parent.groups.includes(zone.d)) {
+          assert.ok(zone.x - rx > left && zone.x + rx < right, zone.d);
+          assert.ok(zone.y - ry > top && zone.y + ry < bottom, zone.d);
+        } else {
+          assert.ok(zone.x - rx > right || zone.x + rx < left ||
+            zone.y - ry > bottom || zone.y + ry < top, zone.d);
+        }
+      }
+    }
+    verifyTerritory();
+    assert.ok(labels.includes(parent.name));
+    const frame = atlas.parentFrames[0];
+    const left = atlas.screen(frame).x, right = left + frame.w * atlas.camera.k;
+    const guildLabels = atlas.zoneHits.filter(hit => parent.groups.includes(hit.g.d));
+    for (const label of guildLabels) {
+      assert.ok(label.x - label.w / 2 >= left && label.x + label.w / 2 <= right);
+      assert.equal(atlas.hit(label.x, label.y).value, label.g.d);
+    }
+    const [first, second] = guildLabels;
+    if (Math.abs(first.y - second.y) < 18) {
+      assert.ok(Math.abs(first.x - second.x) >= (first.w + second.w) / 2 - 3);
+    }
+    atlas.setView({ nodeIds: new Set(['Mira Vale', 'Tomas Reed']), edges: [] });
+    verifyTerritory();
+    atlas.setView({ nodeIds: new Set(['Sami West']), edges: [] });
+    assert.equal(atlas.parentFrames.length, 0);
+    atlas.setView({ nodeIds: new Set(['Mira Vale', 'Tomas Reed']), edges: [] });
+    verifyTerritory();
+    atlas.destroy();
+  });
+}

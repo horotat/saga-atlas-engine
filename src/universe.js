@@ -59,6 +59,73 @@
       a.x-=dx*shift;a.y-=dy*shift;b.x+=dx*shift;b.y+=dy*shift;
     }
   }
+  // Choose the grid that fits the most map units into the available viewport.
+  // Unequal groups keep their natural size and short rows remain centered.
+  function packRows(items, aspect) {
+    let best;
+    const gap = 10;
+    for (let columns = 1; columns <= items.length; columns++) {
+      const rows = [];
+      let width = 0, height = 0;
+      for (let i = 0; i < items.length; i += columns) {
+        const row = items.slice(i, i + columns);
+        const w = row.reduce((sum, item) => sum + item.w, gap * (row.length - 1));
+        const h = Math.max(...row.map(item => item.h));
+        rows.push({ row, w, h });
+        width = Math.max(width, w);
+        height += h + (i ? gap : 0);
+      }
+      const cost = Math.max(width / aspect, height);
+      if (!best || cost < best.cost) best = { w: width, h: height, rows, cost };
+    }
+    let y = 0;
+    for (const { row, w, h } of best.rows) {
+      let x = (best.w - w) / 2;
+      for (const item of row) {
+        item.left = x;
+        item.top = y + (h - item.h) / 2;
+        x += item.w + gap;
+      }
+      y += h + gap;
+    }
+    return { w: best.w, h: best.h };
+  }
+
+  function placeNestedGroups(zones, families, aspect) {
+    const inset = 10, heading = 23, label = 16;
+    const unplaced = new Map([...zones].map(([id, zone]) => [id, {
+      zone, w: zone.rx * 2.12 + 8, h: zone.ry * 2.12 + label + 4
+    }]));
+    const blocks = [];
+    function addBlock(leaves, family) {
+      if (!leaves.length) return;
+      const size = packRows(leaves, clamp(aspect, .85, 2.3));
+      blocks.push({ leaves, family, w: size.w + 2 * inset,
+        h: size.h + 2 * inset + (family ? heading : 0) });
+    }
+    for (const family of families) {
+      const children = [];
+      for (const id of family.groups) {
+        if (unplaced.has(id)) children.push(unplaced.get(id));
+        unplaced.delete(id);
+      }
+      addBlock(children, family);
+    }
+    addBlock([...unplaced.values()], null);
+    const size = packRows(blocks, aspect);
+    const frames = [];
+    for (const block of blocks) {
+      const x = block.left - size.w / 2, y = block.top - size.h / 2;
+      const frame = block.family && { family: block.family, x, y, w: block.w, h: block.h };
+      if (frame) frames.push(frame);
+      for (const leaf of block.leaves) {
+        leaf.zone.parentFrame = frame;
+        leaf.zone.x = x + inset + leaf.left + leaf.w / 2;
+        leaf.zone.y = y + inset + (block.family ? heading : 0) + leaf.top + (leaf.h + label) / 2;
+      }
+    }
+    return { frames, w: size.w + 16, h: size.h + 16 };
+  }
   // The drawn contour's smallest normalized radius is .942. Its 84 polygon chords
   // contain the .94 ellipse (.942 × cos(π/84) > .94). This conservative disk test
   // protects every point on a glyph, including its stroke, even on a narrow ellipse.
@@ -255,7 +322,7 @@
       const geometryKey=this.w+'x'+this.h+'|'+(this.timeKey??'initial')+'|'+this.nodeScope+'|'+this.edgeSignature();
       const cached=this.geometryCache.get(geometryKey);
       if(cached){
-        this.zones=cached.zones;this.positions=cached.positions;this.world=cached.world;
+        this.zones=cached.zones;this.parentFrames=cached.parentFrames;this.positions=cached.positions;this.world=cached.world;
         this.strengths=cached.strengths;this.charLinks=cached.links;
         this.fitScale=Math.min(a.w/this.world.w,a.h/this.world.h);
         return false;
@@ -266,35 +333,52 @@
         if (!zones.has(d)) zones.set(d,{d,nodes:[]});
         zones.get(d).nodes.push(n);
       }
-      const configured = world?.groupRows?.[key] ?? [];
-      const assigned = new Set(configured.flat());
-      const remaining = [...zones.keys()].filter(id => !assigned.has(id));
-      const columns = Math.max(1, Math.ceil(Math.sqrt(zones.size * Math.max(.5, ratio))));
-      const rows = [...configured];
-      for (let i=0; i<remaining.length; i+=columns) rows.push(remaining.slice(i,i+columns));
-      const populatedRows=rows.map(ids=>ids.map(d=>zones.get(d)).filter(Boolean)).filter(row=>row.length);
-      let maxW=0,totalH=0;const rs=populatedRows.map(list=>{
-        for(const g of list){g.r=20+Math.sqrt(g.nodes.length)*9.4;g.rx=g.r*(key==='wide'?1.29:1.04);g.ry=g.r*.81;}
-        const hh=Math.max(15,...list.map(g=>2*g.ry+29));const width=list.reduce((s,g)=>s+2*g.rx+18,0);maxW=Math.max(maxW,width);const row={list,hh,width,top:totalH};totalH+=hh+12;return row;
-      });
-      const worldRatio=clamp(ratio,.47,3.8),xStretch=maxW?clamp(worldRatio*totalH/maxW,.72,1.52):1;
-      const oldKey=this.layoutKey;this.layoutKey=key+'-'+Math.round(xStretch*100);
-      this.zones=zones;this.world=zones.size?{w:maxW*xStretch+16,h:totalH+12}:{w:a.w,h:a.h};this.fitScale=Math.min(a.w/this.world.w,a.h/this.world.h);
-      this.positions=new Map();
-      for(const row of rs){
-        let x=(maxW-row.width)/2;
-        for(const g of row.list){
-          g.x=(x+g.rx+9-maxW/2)*xStretch;g.y=row.top+row.hh/2-totalH/2;g.rx*=xStretch; x+=2*g.rx/xStretch+18;
-          const sorted=[...g.nodes].sort((a,b)=>(this.degree.get(b.id)||0)-(this.degree.get(a.id)||0)||String(a.id).localeCompare(b.id));
-          const phase=(hash('group'+g.d)%1000)/1000*TAU;
-          sorted.forEach((n,j)=>{const r=j===0?0:Math.sqrt((j-.35)/sorted.length);const ang=phase+j*2.39996323;
-            this.positions.set(n.id,{x:g.x+Math.cos(ang)*r*g.rx*.89,y:g.y+6+Math.sin(ang)*r*g.ry*.90});
-          });
+      const oldKey = this.layoutKey;
+      this.zones = zones;
+      this.parentFrames = [];
+      for (const g of zones.values()) {
+        g.r = 20 + Math.sqrt(g.nodes.length) * 9.4;
+        g.rx = g.r * (key === 'wide' ? 1.29 : 1.04);
+        g.ry = g.r * .81;
+      }
+      const families = (world?.groupParents ?? []).filter(family => family.groups.some(id => zones.has(id)));
+      if (families.length) {
+        const packed = placeNestedGroups(zones, families, clamp(ratio, .47, 3.8));
+        this.parentFrames = packed.frames;
+        this.world = { w: packed.w, h: packed.h };
+        this.layoutKey = 'nested-' + key + '-' + packed.w + 'x' + packed.h;
+      } else {
+        const configured = world?.groupRows?.[key] ?? [];
+        const assigned = new Set(configured.flat());
+        const remaining = [...zones.keys()].filter(id => !assigned.has(id));
+        const columns = Math.max(1, Math.ceil(Math.sqrt(zones.size * Math.max(.5, ratio))));
+        const rows = [...configured];
+        for (let i=0; i<remaining.length; i+=columns) rows.push(remaining.slice(i,i+columns));
+        const populatedRows=rows.map(ids=>ids.map(d=>zones.get(d)).filter(Boolean)).filter(row=>row.length);
+        let maxW=0,totalH=0;const rs=populatedRows.map(list=>{
+          const hh=Math.max(15,...list.map(g=>2*g.ry+29));const width=list.reduce((s,g)=>s+2*g.rx+18,0);maxW=Math.max(maxW,width);const row={list,hh,width,top:totalH};totalH+=hh+12;return row;
+        });
+        const worldRatio=clamp(ratio,.47,3.8),xStretch=maxW?clamp(worldRatio*totalH/maxW,.72,1.52):1;
+        this.layoutKey=key+'-'+Math.round(xStretch*100);
+        this.world=zones.size?{w:maxW*xStretch+16,h:totalH+12}:{w:a.w,h:a.h};
+        for(const row of rs){
+          let x=(maxW-row.width)/2;
+          for(const g of row.list){
+            g.x=(x+g.rx+9-maxW/2)*xStretch;g.y=row.top+row.hh/2-totalH/2;g.rx*=xStretch; x+=2*g.rx/xStretch+18;
+          }
         }
+      }
+      this.positions = new Map();
+      for (const g of zones.values()) {
+        const sorted=[...g.nodes].sort((a,b)=>(this.degree.get(b.id)||0)-(this.degree.get(a.id)||0)||String(a.id).localeCompare(b.id));
+        const phase=(hash('group'+g.d)%1000)/1000*TAU;
+        sorted.forEach((n,j)=>{const r=j===0?0:Math.sqrt((j-.35)/sorted.length);const ang=phase+j*2.39996323;
+          this.positions.set(n.id,{x:g.x+Math.cos(ang)*r*g.rx*.89,y:g.y+6+Math.sin(ang)*r*g.ry*.90});
+        });
       }
       this.solveLayout();
       this.fitScale=Math.min(a.w/this.world.w,a.h/this.world.h);
-      this.geometryCache.set(geometryKey,{zones:this.zones,positions:this.positions,world:this.world,strengths:this.strengths,links:this.charLinks});
+      this.geometryCache.set(geometryKey,{zones:this.zones,parentFrames:this.parentFrames,positions:this.positions,world:this.world,strengths:this.strengths,links:this.charLinks});
       if(this.geometryCache.size>32)this.geometryCache.delete(this.geometryCache.keys().next().value);
       return oldKey!==this.layoutKey;
     }
@@ -307,23 +391,28 @@
       this.charLinks=connections(this.edges,id=>id);
       this.strengths=new Map();
       for(const {a,b,w} of this.charLinks)for(const id of [a,b])this.strengths.set(id,(this.strengths.get(id)||0)+w);
-      const groupLinks=connections(this.edges,byGroup).map(({a,b,w})=>({
-        a:this.zones.get(a),b:this.zones.get(b),w:Math.log1p(w)
-      }));
-      for(const g of zones){g.ax=g.x;g.ay=g.y;g.y+=Math.sin((typeof g.d === 'number' ? g.d : hash(g.d)%97)*2.39+1)*g.ry*.25;}
-      for(let pass=0;pass<33;pass++){
-        for(const g of zones){g.fx=(g.ax-g.x)*.11;g.fy=(g.ay-g.y)*.11;g.mass=1;}
-        for(const {a,b,w} of groupLinks){
-          const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;
-          const clearance=(a.r+b.r)*.90;
-          const force=Math.max(0,1-clearance/d)*.085*w;
-          a.fx+=dx*force;a.fy+=dy*force;b.fx-=dx*force;b.fy-=dy*force;
-          a.mass+=w*.18;b.mass+=w*.18;
+      for (const g of zones) { g.ax = g.x; g.ay = g.y; }
+      // A hierarchy fixes the territories; individual characters still respond to
+      // their current ties inside each territory.
+      if (!this.parentFrames.length) {
+        const groupLinks=connections(this.edges,byGroup).map(({a,b,w})=>({
+          a:this.zones.get(a),b:this.zones.get(b),w:Math.log1p(w)
+        }));
+        for(const g of zones){g.y+=Math.sin((typeof g.d === 'number' ? g.d : hash(g.d)%97)*2.39+1)*g.ry*.25;}
+        for(let pass=0;pass<33;pass++){
+          for(const g of zones){g.fx=(g.ax-g.x)*.11;g.fy=(g.ay-g.y)*.11;g.mass=1;}
+          for(const {a,b,w} of groupLinks){
+            const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;
+            const clearance=(a.r+b.r)*.90;
+            const force=Math.max(0,1-clearance/d)*.085*w;
+            a.fx+=dx*force;a.fy+=dy*force;b.fx-=dx*force;b.fy-=dy*force;
+            a.mass+=w*.18;b.mass+=w*.18;
+          }
+          for(const g of zones){g.x+=g.fx/g.mass;g.y+=g.fy/g.mass;}
+          repelGroups(zones,.55+.45*Math.min(1,pass/24));
         }
-        for(const g of zones){g.x+=g.fx/g.mass;g.y+=g.fy/g.mass;}
-        repelGroups(zones,.55+.45*Math.min(1,pass/24));
+        for(let pass=0;pass<14;pass++)repelGroups(zones);
       }
-      for(let pass=0;pass<14;pass++)repelGroups(zones);
       const points=new Map(),locals=new Map();
       for(const g of zones){
         const members=[];
@@ -464,7 +553,7 @@
         this.activity.set(id,Math.max(this.activity.get(id)||0,clamp(e.activity??1,0,1)));
       this.active=new Set(view.nodeIds||this.activity.keys());this.ties=new Map();
       for(const e of this.edges){const s=source(e),t=target(e);if(s!==this.focus&&t!==this.focus)continue;const n=s===this.focus?t:s;if(!this.ties.has(n))this.ties.set(n,[]);this.ties.get(n).push(e);}
-      this.fromZones=this.media.matches?null:new Map(this.actualZones);
+      this.fromZones=this.media.matches || world?.groupParents?.length ? null : new Map(this.actualZones);
       this.sceneActors=new Map();
       for(const e of this.edges)if(e.freshScene && this.timeKey){
         for(const id of [source(e),target(e)])this.sceneActors.set(id,(this.sceneActors.get(id)||0)+1);
@@ -526,6 +615,20 @@
       c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.w,this.h);
       const vis=(x,y,r)=>x+r>=0&&y+r>=0&&x-r<=this.w&&y-r<=this.h;
       const screenZones=new Map(),movingZones=[],zoneDrift=new Map();
+      for (const frame of this.parentFrames) {
+        const p = this.screen(frame), w = frame.w * k, h = frame.h * k;
+        const color = frame.family.color ?? palette.halo ?? '#c6b5fb';
+        c.save();
+        c.beginPath();
+        c.roundRect(p.x, p.y, w, h, Math.min(12, 8 * k));
+        c.fillStyle = color; c.globalAlpha = .05; c.fill();
+        c.strokeStyle = color; c.globalAlpha = .64; c.lineWidth = 1.3; c.stroke();
+        c.font = '600 ' + clamp(16 * k, 11, 20) + 'px ' + display;
+        c.fillStyle = color; c.globalAlpha = 1;
+        c.textBaseline = 'middle'; c.textAlign = 'left';
+        c.fillText(frame.family.name, p.x + 10 * k, p.y + 14 * k, w - 20 * k);
+        c.restore();
+      }
       this.actualZones.clear();
       for(const g of this.zones.values()){
         const prev=this.fromZones?.get(g.d);
@@ -652,22 +755,40 @@
       for(const g of this.zones.values()){
         const zone=screenZones.get(g.d),p={x:zone.x,y:zone.y},rx=zone.rx,ry=zone.ry;
         if(!vis(p.x,p.y,Math.max(rx,ry)+50))continue;
-        const mobile=this.w<550,y=p.y-ry-6,x=p.x;
+        const mobile=this.w<550,y=p.y-ry-6;
+        let x=p.x;
         const emblem=groupDetails.get(g.d);
         const caption=(mobile&&z<1.25 ? emblem?.short : emblem?.name) ?? String(g.d);
         const sz=clamp(Math.round(9.8+Math.min(rx*.015,3)),10,14);
         if(emblem?.path && typeof Path2D!=='undefined' && !this.emblemPaths.has(g.d))this.emblemPaths.set(g.d,new Path2D(emblem.path));
-        const path=this.emblemPaths.get(g.d),icon=path?sz+4:0,gap=path?4:0;
+        const path=this.emblemPaths.get(g.d);
         c.font='600 '+sz+'px '+sans;
-        const text=caption.toUpperCase()+' · '+g.nodes.length,tw=c.measureText(text).width,width=tw+icon+gap;
+        const text=caption.toUpperCase()+' · '+g.nodes.length,tw=c.measureText(text).width;
+        let icon=path?sz+4:0,gap=path?4:0,width=tw+icon+gap;
+        if (g.parentFrame) {
+          const frame = g.parentFrame, corner = this.screen(frame);
+          let left = corner.x + 3, right = corner.x + frame.w * k - 3;
+          // Label type stays readable through zoom. Reserve a screen-space slot
+          // between adjacent labels and inside the parent border.
+          for (const id of frame.family.groups) {
+            const peer = screenZones.get(id);
+            if (!peer || id === g.d || Math.abs(peer.y - peer.ry - 6 - y) > 18) continue;
+            const midpoint = (peer.x + p.x) / 2;
+            if (peer.x < p.x) left = Math.max(left, midpoint + 1);
+            if (peer.x > p.x) right = Math.min(right, midpoint - 1);
+          }
+          const capacity = Math.max(1, right - left - 6);
+          if (width > capacity) { icon = 0; gap = 0; width = Math.min(tw, capacity); }
+          x = clamp(x, left + width / 2 + 3, right - width / 2 - 3);
+        }
         const box={x:x-width/2-3,y:y-(icon||sz)*.57,w:width+6,h:(icon||sz)*1.14};
         if(vis(x,y,width)){
           c.globalAlpha=this.group!==null&&this.group!==g.d?.6:1;
           c.fillStyle=(palette.groupLabel ?? '#171d30');c.fillRect(box.x,box.y,box.w,box.h);c.fillStyle=colorOf(g.d);
-          if(path){
+          if(icon){
             c.save();c.translate(x-width/2,y-icon/2);c.scale(icon/24,icon/24);c.strokeStyle=colorOf(g.d);c.lineWidth=1.65;c.lineCap='round';c.lineJoin='round';c.stroke(path);c.restore();
           }
-          c.textAlign='left';c.fillText(text,x-width/2+icon+gap,y);occupied.push(box);
+          c.textAlign='left';c.fillText(text,x-width/2+icon+gap,y,width-icon-gap);occupied.push(box);
         }
         this.zoneHits.push({g,x,y,w:width+9,h:20,center:p,rx,ry});
       }

@@ -166,6 +166,8 @@ button svg, summary svg, .search-field svg { width:19px;height:19px;fill:none;st
 .search-field input { border:0;background:transparent;height:44px;color:inherit;width:100%;min-width:0 }
 .results,.guide-scroll { max-height:52dvh;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:3px }
 .results h3,.guide-scroll h3 { font:500 16px var(--display);margin:14px 0 7px }
+.group-section-title { margin:12px 0 2px;font:600 13px/1.4 var(--sans);color:var(--ink) }
+.parent-link { color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline;text-underline-offset:.2em }
 .results h3 small { font:12px sans-serif;color:var(--muted) }
 .group-list { display:flex;flex-wrap:wrap;gap:0 12px }
 .group-list button { font-size:13px;min-height:44px;color:var(--gold) }
