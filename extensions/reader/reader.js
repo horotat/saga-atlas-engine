@@ -3,8 +3,9 @@
   const world = window.AtlasWorld;
   // Build and validate the same index in the CLI and the browser.
   const {books, scenes, places, directory, roster, terms, clean, trace,
-    start, end, tabs, byHash, note} = window.AtlasReaderIndex.create(world, window.AtlasRules);
+    start, end, tabs, byHash, note, unit} = window.AtlasReaderIndex.create(world, window.AtlasRules);
   if (!window.Vue) return;
+  const sectionName = world.readerOptions?.sectionName || 'chapter';
 
   const compact = () => window.matchMedia('(max-width: 979px), (max-height: 580px)').matches;
   const reader = {
@@ -36,11 +37,17 @@
     computed:{
       books:()=>books, scenes:()=>scenes, places:()=>places,
       tabs:()=>tabs, note:()=>note,
+      unit:()=>unit, units:()=>unit.toLowerCase()+'s',
+      searchLabel(){
+        if(this.tab==='Places'&&!this.selected) return 'Search places or regions';
+        return 'Search scenes, names, '+sectionName+'s';
+      },
+      otherNames(){return world.aliases?.[this.entry?.person]?.join(' · ')},
       referenceNote:()=>world.readerOptions?.referenceNote,
       footer(){
         if(this.filtered) return 'Index opens the unfiltered map';
         if(this.tab !== 'Books' || this.book || this.search) return this.note;
-        return [books.length+' books',scenes.length+' scenes',this.total+' records',this.note].filter(Boolean).join(' · ');
+        return [books.length+' '+this.units,scenes.length+' scenes',this.total+' records',this.note].filter(Boolean).join(' · ');
       },
       total:()=>world.records.length.toLocaleString('en'),
       current(){return scenes[this.beat-1]},
@@ -50,8 +57,10 @@
       matches(){
         if (this.tab==='Paths'||this.tab==='Names') return [];
         const pool = this.selected ? this.selected.matches : this.book ? scenes.filter(s=>s.book===this.book) : scenes;
-        const chapter = this.search.match(/^(?:ch(?:apter)?\s*)?(\d+)$/);
-        if (chapter) return pool.filter(s=>s.sections.some(part=>String(part)===chapter[1]));
+        const locator = this.search.match(/^([a-z]*)\s*(\d+)$/);
+        if (locator && (!locator[1] || locator[1]===sectionName || (sectionName==='chapter' && locator[1]==='ch'))) {
+          return pool.filter(s=>s.sections.some(part=>String(part)===locator[2]));
+        }
         return this.search ? pool.filter(s=>s.search.includes(this.search)) : pool;
       },
       entries(){
@@ -94,6 +103,11 @@
         this.$emit('jump',index);
       },
       selectBook(b){this.volume=b.era;this.query='';this.top();if(!this.mobile)this.jump(b.first)},
+      shortcut(select){
+        const index=Number(select.value);
+        select.selectedIndex=0;
+        if(index){this.query='';this.jump(index)}
+      },
 
       choosePlace(p){this.place=p.name;this.query='';this.top()},
       pick(which){this.edit=which;this.lookup='';this.$nextTick(()=>this.$refs.lookup.focus())},
@@ -101,12 +115,12 @@
       inspect(type,item){if(this.mobile)this.expanded=false;this.$emit(type,item)}
     },
     template:`
-      <button v-if="!expanded" class="open-reader atlas-reader glass" @click="toggle" aria-label="Open book index">
+      <button v-if="!expanded" class="open-reader atlas-reader glass" @click="toggle" :aria-label="'Open '+unit.toLowerCase()+' index'">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg> Index
       </button>
       <aside v-else class="reader atlas-reader glass" aria-label="Reader’s index" @keydown.esc.stop="toggle">
         <div class="reader-tabs">
-          <button v-for="t in tabs" :aria-pressed="tab===t" @click="browse(t)">{{t}}</button>
+          <button v-for="t in tabs" :aria-pressed="tab===t" @click="browse(t)">{{t==='Books'?unit+'s':t}}</button>
           <button class="hide-reader" aria-label="Hide index" @click="toggle"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
         </div>
         <template v-if="tab==='Names'">
@@ -118,23 +132,27 @@
         </template>
         <template v-else-if="tab!=='Paths'">
           <button v-if="book||selected" class="up-link" @click="browse(tab)">
-            <svg aria-hidden="true"><use href="#i-chevron"/></svg> All {{tab.toLowerCase()}}
+            <svg aria-hidden="true"><use href="#i-chevron"/></svg> All {{book?units:tab.toLowerCase()}}
           </button>
           <div class="reader-head" v-if="book||selected">
-            <small>{{book ? (book.number ? 'Book '+book.number : 'Prequel')+(book.year?' · '+book.year:'') : selected.region}}</small>
+            <small>{{book ? (book.number ? unit+' '+book.number : 'Prequel')+(book.year?' · '+book.year:'') : selected.region}}</small>
             <h2>{{book ? book.title : selected.name}}</h2>
             <div class="reader-desc">{{book ? book.desc : selected.desc}}</div>
             <a v-if="selected?.url" :href="selected.url" target="_blank" rel="noopener">Place reference ↗</a>
           </div>
+          <select v-if="book?.shortcuts.length" class="reader-shortcuts" aria-label="Jump to a section" @change="shortcut($event.target)">
+            <option value="" disabled selected>Jump to…</option>
+            <option v-for="item in book.shortcuts" :value="item.index">{{item.label}}</option>
+          </select>
           <label class="reader-search">
             <svg aria-hidden="true"><use href="#i-search"/></svg>
-            <input type="search" @focus="$emit('pause')" v-model="query" :placeholder="tab==='Places'&&!selected ? 'Search places or regions' : 'Search scenes, names, chapters'" :aria-label="tab==='Places'&&!selected ? 'Search places or regions' : 'Search scenes, names, chapters'">
+            <input type="search" @focus="$emit('pause')" v-model="query" :placeholder="searchLabel" :aria-label="searchLabel">
           </label>
         </template>
         <div class="reader-list" ref="list">
           <template v-if="tab==='Books'&&!book&&!search">
             <button class="book-row overview" :aria-current="!beat?'page':null" @click="jump(0)">
-              <svg aria-hidden="true"><use href="#i-all"/></svg>All books <small>{{scenes.length}}</small>
+              <svg aria-hidden="true"><use href="#i-all"/></svg>All {{units}} <small>{{scenes.length}}</small>
             </button>
             <button v-for="b in books" class="book-row" :aria-current="current?.era===b.era?'page':null" @click="selectBook(b)">
               <span>{{b.number ? String(b.number).padStart(2,'0') : 'P'}}</span>{{b.title}}<small>{{b.count}}</small>
@@ -143,12 +161,13 @@
           <template v-else-if="tab==='Names'">
             <div v-if="entry" class="name-detail">
               <h2>{{entry.name}}</h2>
+              <div v-if="otherNames" class="reader-desc">{{otherNames}}</div>
               <button v-if="entry.person" class="on-map" @click="inspect('person',entry.person)">Find {{entry.person}} on the map ↗</button>
               <div v-if="entry.person" class="reader-desc">{{profile(entry.person)}}</div>
               <div v-if="entry.refs.length && referenceNote" class="reader-desc">{{referenceNote}}</div>
               <div class="mention" v-for="ref in mentions">
                 <span>{{ref.book}}</span>
-                <div><button v-if="ref.index" @click="jump(ref.index)">{{ref.section}} · Scene</button><small v-else>{{ref.section}}</small>
+                <div><button v-if="ref.index" @click="jump(ref.index)">{{ref.section}} · {{ref.context?'Context':'Scene'}}</button><small v-else>{{ref.section}}</small>
                 <a v-if="ref.url" :href="ref.url" target="_blank" rel="noopener">Source ↗</a></div>
               </div>
             </div>
@@ -177,7 +196,7 @@
             </div>
             <div v-else class="path-body">
               <h2>Trace a connection</h2>
-              <div class="reader-desc">Choose two people to find a shortest chain of relationships across all books.</div>
+              <div class="reader-desc">Choose two people to find a shortest chain of relationships across all {{units}}.</div>
               <button v-for="side in ['start','end']" class="path-field" @click="pick(side)">
                 <small>{{side==='start'?'From':'To'}}</small>{{side==='start'?start:end}}<svg aria-hidden="true"><use href="#i-chevron"/></svg>
               </button>

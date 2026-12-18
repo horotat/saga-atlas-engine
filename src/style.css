@@ -122,6 +122,11 @@ button svg, summary svg, .search-field svg { width:19px;height:19px;fill:none;st
 .chapter-band{pointer-events:none;display:flex;margin:-8px 8px 0;padding-left:var(--start-gap,0%);color:var(--palette-shade-58);user-select:none;text-transform:uppercase;font:600 9px/1.35 ui-monospace,Menlo,monospace;letter-spacing:.06em}
 .chapter-band span{white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:0;text-align:center;border-left:1px solid var(--line)}
 .chapter-band .current{color:var(--aqua)}
+.chapter-band {container-type:inline-size}
+@container (max-width:660px) {
+  .chapter-band span[data-compact] {font-size:0}
+  .chapter-band span[data-compact]::after {content:attr(data-compact);font-size:9px}
+}
 .fact .timestamp{display:block;color:var(--gold);font-size:12px;min-height:44px;text-align:left}
 .timestamp span{display:block;color:var(--muted);font-size:11px}.row-scroll button.timestamp{color:var(--gold)}
 .gesture-hint { position:absolute;left:var(--left);bottom:calc(var(--bottom) + 10px);font-size:12px;color:var(--palette-shade-59);pointer-events:none;text-shadow:0 2px 4px var(--palette-shade-60) }
@@ -403,8 +408,15 @@ button:not(:disabled):active,.fold>summary:active {
   .isolate-action {margin-bottom:2px}
   .filter-scroll {max-height:61dvh}
 }
+@media (max-width:550px) {
+  .brand {max-width:calc(100% - var(--left) - var(--right) - 194px)}
+  .brand > div {min-width:0}
+  .brand-mark {display:none}
+  .brand h1 {font-size:clamp(16px,5vw,21px);text-wrap:balance}
+  .brand p {font-size:8px;letter-spacing:.045em;text-wrap:balance;margin-top:3px}
+}
 @media (max-width:375px) {
-  .brand-mark {display:none}.brand h1{font-size:20px}.brand p{font-size:8px}
+  .brand p {display:none}
   .category-grid label {padding-inline:5px;gap:5px;font-size:12px}
 }
 @media (max-height:530px) { .filter-scroll{max-height:54dvh} }

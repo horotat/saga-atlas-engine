@@ -38,6 +38,8 @@
   function create(world, rules) {
     const { chapters, stops, nodes, records, aliases = {}, readerOptions: options = {} } = world;
     check(options && typeof options === 'object' && !Array.isArray(options), 'expected readerOptions to be an object');
+    const unit = options.unit ?? 'Book';
+    check(['Book', 'Phase', 'Era', 'Part'].includes(unit), 'unknown index unit');
     const roster = Object.keys(nodes).sort((a,b) => a.localeCompare(b));
     const terms = new Map(), identities = new Map();
     for (const name of roster) {
@@ -90,6 +92,14 @@
       s.prose = clean([s.title, s.summary, ...s.actions].join(' '));
       s.search = [s.prose, clean(s.book.title), clean(s.citation), ...s.cast.map(n => terms.get(n))].join(' ');
     }
+    // A subdivision can link to its opening scene without creating a new timeline era.
+    for (const book of books) {
+      book.shortcuts = list(chapters[book.era].shortcuts, 'shortcuts').map(item => {
+        const scene = byHash.get('#' + encodeURIComponent(item?.id));
+        check(text(item?.label) && scene?.era === book.era, 'invalid shortcut in ' + book.title);
+        return { label: item.label, index: scene.index };
+      });
+    }
 
     const compare = (a,b) => a.name.localeCompare(b.name);
     const placeNames = new Set();
@@ -123,7 +133,7 @@
         const match = pool.find(s => s.cast.includes(person)) || pool[0];
         const url = link(ref.url);
         check(match || url, 'reference has no scene or source for ' + name);
-        return {book: books[ref.era - 1].title, index: match?.index, url,
+        return {book: books[ref.era - 1].title, index: match?.index, url, context: ref.context === true,
           section: typeof ref.section === 'number' ? 'Ch. ' + ref.section : ref.section};
       });
       return {name, person, refs, search: clean([name, terms.get(person)].join(' '))};
@@ -144,7 +154,7 @@
     const start = options.start ?? roster[0];
     const end = options.end ?? roster.find(name => name !== start) ?? start;
     const trace = tabs.includes('Paths') ? window.AtlasReaderPaths.createIndex(world, rules) : null;
-    return {books: books.filter(b => b.count), scenes, places, directory, roster, terms, tabs, byHash,
+    return {books: books.filter(b => b.count), scenes, places, directory, roster, terms, tabs, byHash, unit,
       clean, trace, start, end, note: options.note ?? 'Includes all scenes'};
   }
   window.AtlasReaderIndex = {create};

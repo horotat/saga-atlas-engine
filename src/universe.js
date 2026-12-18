@@ -634,7 +634,8 @@
     safe(){
       const css=getComputedStyle(this.canvas),get=(n,def)=>{const a=parseFloat(css.getPropertyValue('--map-safe-'+n));return Number.isFinite(a)?a:def;};
       let left=get('left',this.w<600?12:24),right=get('right',this.w<600?12:24),top=get('top',this.h<450?45:72),bottom=get('bottom',this.h<450?54:104);
-      if(left+right>this.w*.59){left=right=this.w*.12;}if(top+bottom>this.h*.60){const f=this.h*.60/(top+bottom);top*=f;bottom*=f;}
+      // The Reader and inspector can both be open on a small desktop.
+      if(left+right>this.w*.59 && this.w-left-right<300){left=right=this.w*.12;}if(top+bottom>this.h*.60){const f=this.h*.60/(top+bottom);top*=f;bottom*=f;}
       return {x:left,y:top,w:Math.max(1,this.w-left-right),h:Math.max(1,this.h-top-bottom)};
     }
     resize(){
@@ -1078,10 +1079,10 @@
       for(const g of this.zones.values()){
         const zone=screenZones.get(g.d),p={x:zone.x,y:zone.y},rx=zone.rx,ry=zone.ry;
         if(!vis(p.x,p.y,Math.max(rx,ry)+50))continue;
-        const mobile=this.w<550,y=p.y-ry-6;
+        const compact=this.w<550 || (area.w<1080 && this.zones.size>10),y=p.y-ry-6;
         let x=p.x;
         const emblem=groupDetails.get(g.d);
-        const caption=(mobile&&z<1.25 ? emblem?.short : emblem?.name) ?? String(g.d);
+        const caption=(compact&&z<1.25 ? emblem?.short : null) ?? emblem?.name ?? String(g.d);
         const sz=clamp(Math.round(9.8+Math.min(rx*.015,3)),10,14);
         if(emblem?.path && typeof Path2D!=='undefined' && !this.emblemPaths.has(g.d))this.emblemPaths.set(g.d,new Path2D(emblem.path));
         const path=this.emblemPaths.get(g.d);

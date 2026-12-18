@@ -41,7 +41,7 @@ const portraitsByEra = chapters.map((_, era) =>
   Object.fromEntries(roster.map(name => [name, portraitPath(name, era)]))
 );
 const graphNodes = roster.map(id => ({id, name:id, group:nodes[id], portrait:portraitPath(id,0)}));
-const searchText = text => String(text).toLocaleLowerCase().replace(/[^a-z0-9 ]/g,'').trim();
+const searchText = text => String(text).normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N} ]/gu,'').trim();
 const characterTerms = new Map(roster.map(name => [
   name, [name, ...(atlas.aliases?.[name] ?? [])].map(searchText)
 ]));

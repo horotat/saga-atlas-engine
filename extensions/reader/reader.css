@@ -1,4 +1,10 @@
 /* Keep the map, timeline and active filters clear of the expanded index. */
+/* The canvas reads this inset in pixels. Resolve calc() before it does. */
+@property --map-safe-left {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 42px;
+}
 @media (min-width: 980px) and (min-height: 581px) {
   .universe-shell:has(.reader.atlas-reader) {
     --reader-width: 288px;
@@ -57,7 +63,7 @@
 }
 .reader.atlas-reader > :not(.reader-list) { flex-shrink: 0 }
 .reader.atlas-reader button { text-align: left; overflow-wrap: anywhere }
-.reader.atlas-reader :is(button, a):focus-visible {
+.reader.atlas-reader :is(button, a, select):focus-visible {
   outline: 2px solid var(--reader-emphasis);
   outline-offset: -2px;
 }
@@ -146,6 +152,18 @@
   color: var(--reader-muted);
 }
 .reader.atlas-reader .reader-search:focus-within { border-color: var(--reader-emphasis) }
+.reader.atlas-reader .reader-shortcuts {
+  margin: 8px 14px 0;
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid var(--reader-line);
+  border-radius: 9px;
+  padding: 0 10px;
+  color: var(--reader-emphasis);
+  font: inherit;
+  background-color: var(--palette-surface);
+  color-scheme: dark;
+}
 .reader.atlas-reader .reader-search svg {
   width: 15px;
   height: 15px;
@@ -190,7 +208,7 @@
   text-align: center;
   color: var(--reader-emphasis);
 }
-.reader.atlas-reader .book-row small { margin-left: auto }
+.reader.atlas-reader .book-row small { margin-left: auto; flex: none; white-space: nowrap }
 .reader.atlas-reader .book-row.overview {
   margin-bottom: 4px;
   font: 600 13px/1.25 var(--reader-sans);

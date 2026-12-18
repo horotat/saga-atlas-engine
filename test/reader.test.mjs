@@ -50,12 +50,29 @@ test('enabling Reader on the original example needs no additional metadata', asy
   assert.equal((await checkWorld(world)).moments, 2);
   const { create } = await load();
   const index = create();
+  assert.equal(index.unit, 'Book');
   assert.deepEqual(Array.from(index.tabs), ['Books', 'Names', 'Paths']);
   assert.deepEqual(Array.from(index.books, b => b.title), ['Low tide', 'The storm']);
   assert.deepEqual(Array.from(index.scenes, s => s.hash), ['#book-1-ch-1', '#book-2-ch-1']);
   assert.deepEqual(Array.from(index.directory, row => row.person), Array.from(index.roster));
   assert.equal(index.places.length, 0);
   assert.notEqual(index.start, index.end);
+});
+
+test('phase shortcuts follow scene ids and cannot silently move into a different phase', async () => {
+  const { world, create } = await load();
+  world.readerOptions = { unit: 'Phase' };
+  world.stops[1].id = 'opening';
+  world.chapters[2].shortcuts = [{label:'Second film', id:'opening'}];
+  assert.equal(create().unit, 'Phase');
+  assert.equal(create().books[1].shortcuts[0].index, 2);
+  world.stops.splice(1, 0, {era:2, title:'Earlier film'});
+  assert.equal(create().books[1].shortcuts[0].index, 3);
+  world.chapters[1].shortcuts = world.chapters[2].shortcuts;
+  assert.throws(create, /invalid shortcut/);
+  delete world.chapters[1].shortcuts;
+  world.readerOptions.unit = 'Unknown';
+  assert.throws(create, /unknown index unit/);
 });
 
 test('built demo loads JSON data before Reader and links the directory, places and path', async t => {

@@ -28,7 +28,19 @@ Edit `readerOptions` in [index.json](example/index.json). Existing script-based 
 For sources, use `sourceUrl` on a moment or `url` on a place or directory reference. Use HTTPS or a relative link. Omit links when there is no separate source.
 
 
+## Beyond books
+
+Set `context: true` on a directory reference when the scene supplies background, such as a family relationship or roster entry. It appears as “Context” in Names. Use optional `compactBands` alongside `bands` on the world for abbreviated timeline labels at narrow widths.
+
+Set `readerOptions.unit` to `Phase`, `Era` or `Part` to change the default `Book` heading throughout the Reader. Keep the `Books` key in `tabs`. Use a custom `citation` and `sections` for non-chapter locators.
+
+Use `readerOptions.sectionName` for a numbered unit such as `film` or `moment` (default `chapter`). Include its number in the scene’s `sections`. Searching for “film 2” then selects the second film without including films 20 through 29.
+
+To jump directly to a film within a phase, give the opening scene an explicit ID. Put `"shortcuts": [{"label": "First film (2008)", "id": "opening-scene"}]` on the corresponding entry in `chapters`. Each shortcut must resolve to a scene in that same era.
+
 ## Configure a JSON world
+
+See [Portraits and app icons](artwork.md) for per-era portraits, short map labels and home-screen icons.
 
 The manifest lists JSON files in `data` and an optional appearance file in `config`. Split the data by topic if useful. Each top-level property belongs in a single file. Store `rules.categories` as an object, `rules.definitions` as a list of pairs and optional `rules.weights` as an object keyed by phrase. The build creates the runtime data script. All supplied data is public in a published atlas.
 

@@ -155,7 +155,7 @@
           @keydown.home.prevent="goToStop(0)" @keydown.end.prevent="goToStop(storyStops.length)">
       </div>
       <div class="chapter-band" :style="{'--start-gap':100/storyStops.length+'%'}" aria-hidden="true">
-        <span v-for="(ch,i) in chapters.slice(1)" :style="{flex:storyStops.filter(s=>s.era===i+1).length}" :class="{current:era===i+1}">{{atlas.bands?.[i] ?? ch.short}}</span>
+        <span v-for="(ch,i) in chapters.slice(1)" :data-compact="atlas.compactBands?.[i]" :style="{flex:storyStops.filter(s=>s.era===i+1).length}" :class="{current:era===i+1}">{{atlas.bands?.[i] ?? ch.short}}</span>
       </div>
     </section>
     <div class="gesture-hint" v-if="!filterCount && !focus && !edge && group===null">Pan to explore <i>·</i> Tap to focus</div>
