@@ -1,0 +1,147 @@
+{
+  "url": "sources.html#register",
+  "asOf": "2025-01-01",
+  "members": [
+    {
+      "id": "a1",
+      "name": "Nera Venn",
+      "party": "A",
+      "area": "South Pier",
+      "url": "sources.html#a1",
+      "roles": [
+        {
+          "role": "Member",
+          "from": "2020-01-01",
+          "to": null
+        }
+      ]
+    },
+    {
+      "id": "a2",
+      "name": "Sol Rinn",
+      "party": "A",
+      "area": "Hilltop",
+      "url": "sources.html#a2",
+      "roles": [
+        {
+          "role": "Member",
+          "from": "2020-01-01",
+          "to": null
+        }
+      ]
+    },
+    {
+      "id": "a3",
+      "name": "Dia Noll",
+      "party": "A",
+      "area": "North Bay",
+      "url": "sources.html#a3",
+      "roles": [
+        {
+          "role": "Member",
+          "from": "2024-01-01",
+          "to": null
+        }
+      ]
+    },
+    {
+      "id": "b1",
+      "name": "Ivo Kest",
+      "party": "B",
+      "area": "Lighthouse",
+      "url": "sources.html#b1",
+      "roles": [
+        {
+          "role": "Member",
+          "from": "2020-01-01",
+          "to": null
+        }
+      ]
+    },
+    {
+      "id": "b2",
+      "name": "Aro Sedge",
+      "party": "B",
+      "area": "Low Fields",
+      "url": "sources.html#b2",
+      "roles": [
+        {
+          "role": "Member",
+          "from": "2020-01-01",
+          "to": null
+        }
+      ]
+    },
+    {
+      "id": "c1",
+      "name": "Tavi Quill",
+      "party": "C",
+      "area": "West Pier",
+      "url": "sources.html#c1",
+      "roles": [
+        {
+          "role": "Member",
+          "from": "2020-01-01",
+          "to": null
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "Iri Cove",
+      "party": "C",
+      "area": "East Bank",
+      "url": "sources.html#c2",
+      "roles": [
+        {
+          "role": "Member",
+          "from": "2024-01-01",
+          "to": null
+        }
+      ]
+    }
+  ],
+  "ballots": {
+    "7": {
+      "subject": "Fund an evening ferry to West Pier",
+      "url": "sources.html#ferry",
+      "rows": [
+        [
+          "a1",
+          "A",
+          "No"
+        ],
+        [
+          "a2",
+          "A",
+          "Yes"
+        ],
+        [
+          "a3",
+          "A",
+          "Abstain"
+        ],
+        [
+          "b1",
+          "B",
+          "Yes"
+        ],
+        [
+          "b2",
+          "B",
+          "Yes"
+        ],
+        [
+          "c1",
+          "C",
+          "Yes"
+        ],
+        [
+          "c2",
+          "C",
+          "Absent"
+        ]
+      ]
+    }
+  }
+}

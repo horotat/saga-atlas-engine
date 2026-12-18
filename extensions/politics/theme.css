@@ -1,0 +1,4 @@
+:root {--theme-sans:system-ui,sans-serif;--palette-background:#081420;--palette-highlight:#ffda64;--palette-accent:#98ccff;--palette-shade-24:#9db6ce;--palette-shade-21:#122437;--palette-shade-20:#132638ed;--palette-shade-34:#ffdf75;--palette-shade-35:#ffd051;--palette-shade-36:#e9bc48;}
+.universe-shell{background:radial-gradient(ellipse at 54% 46%,#142b41aa,transparent 71%),radial-gradient(#9ec3e40d 1px, transparent 1px) 0 0 / 19px 19px;}
+.brand-mark {height:auto;width:40px}
+.brand h1 {font-weight:500;letter-spacing:-.03em}

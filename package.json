@@ -19,6 +19,7 @@
     "bin/",
     "build.mjs",
     "example/",
+    "extensions/",
     "lib/",
     "skills/",
     "src/"

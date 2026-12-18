@@ -1,0 +1,166 @@
+{
+  "title": "Island Assembly",
+  "setting": "the fictional Island Assembly",
+  "groupLabel": "group",
+  "groupPlural": "Groups",
+  "allLabel": "All terms",
+  "chapters": [
+    {
+      "short": "Both terms"
+    },
+    {
+      "short": "2020"
+    },
+    {
+      "short": "2024"
+    }
+  ],
+  "politics": {
+    "partyIds": [
+      "A",
+      "B",
+      "C"
+    ],
+    "institutionGroupIds": [
+      "house"
+    ],
+    "assembly": "Island Assembly",
+    "locale": "en",
+    "pathDefaults": [
+      "Nera Venn",
+      "Ivo Kest"
+    ]
+  },
+  "categories": {
+    "election": [
+      "Elections",
+      "#ffc978"
+    ],
+    "government": [
+      "Government",
+      "#92c9ff"
+    ],
+    "cabinet": [
+      "Cabinet",
+      "#81dfc0"
+    ],
+    "vote": [
+      "Roll call",
+      "#d3b5f9"
+    ]
+  },
+  "page": {
+    "title": "Island Assembly · Fictional example",
+    "description": "A fictional election atlas with two coalition governments, an expanding legislature and a vote on an evening ferry.",
+    "guide": [
+      {
+        "heading": "A fictional assembly",
+        "paragraphs": [
+          "The Island Assembly gains two seats in 2024. Compare the elections to see how Current helps a different party form a majority each time.",
+          "Trace the path from Nera Venn to Ivo Kest, then check Tavi Quill’s cabinet assignments. The fictional minutes include every member’s vote on the ferry."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "id": "about",
+        "title": "Fictional minutes of the Island Assembly",
+        "paragraphs": [
+          "All people, parties, places and results in this example are invented."
+        ]
+      },
+      {
+        "id": "poll-2020",
+        "title": "1 January 2020 · Five seats",
+        "paragraphs": [
+          "Turnout reached 76%. Anchor won two seats, Beacon two and Current one."
+        ]
+      },
+      {
+        "id": "ministry-2020",
+        "title": "5–6 January 2020 · The Venn government",
+        "paragraphs": [
+          "On 5 January, Nera Venn formed an Anchor–Current government with three seats. On 6 January, Prime Minister Venn appointed Tavi Quill to run transport."
+        ]
+      },
+      {
+        "id": "poll-2024",
+        "title": "1 January 2024 · Seven seats",
+        "paragraphs": [
+          "Turnout rose to 81%. Anchor won three seats, Beacon two and Current two."
+        ]
+      },
+      {
+        "id": "ministry-2024",
+        "title": "5–6 January 2024 · The Kest government",
+        "paragraphs": [
+          "On 5 January, Ivo Kest formed a Beacon–Current government with four seats. On 6 January, Prime Minister Kest reappointed Tavi Quill as transport minister."
+        ]
+      },
+      {
+        "id": "ferry",
+        "title": "10 June 2024 · Ferry vote",
+        "paragraphs": [
+          "The assembly approved funding for an evening ferry to West Pier. Four members voted in favour, one against, one abstained and one was absent.",
+          "Sol Rinn, Ivo Kest, Aro Sedge and Tavi Quill voted in favour. Nera Venn voted against. Dia Noll abstained. Iri Cove was absent."
+        ]
+      },
+      {
+        "id": "register",
+        "title": "Members and votes",
+        "paragraphs": [
+          "Every member listed below served continuously from the date shown through 1 January 2025."
+        ]
+      },
+      {
+        "id": "a1",
+        "title": "Nera Venn · Anchor",
+        "paragraphs": [
+          "Member for South Pier since 1 January 2020. Ferry vote · No."
+        ]
+      },
+      {
+        "id": "a2",
+        "title": "Sol Rinn · Anchor",
+        "paragraphs": [
+          "Member for Hilltop since 1 January 2020. Ferry vote · Yes."
+        ]
+      },
+      {
+        "id": "a3",
+        "title": "Dia Noll · Anchor",
+        "paragraphs": [
+          "Member for North Bay since 1 January 2024. Ferry vote · Abstain."
+        ]
+      },
+      {
+        "id": "b1",
+        "title": "Ivo Kest · Beacon",
+        "paragraphs": [
+          "Member for Lighthouse since 1 January 2020. Ferry vote · Yes."
+        ]
+      },
+      {
+        "id": "b2",
+        "title": "Aro Sedge · Beacon",
+        "paragraphs": [
+          "Member for Low Fields since 1 January 2020. Ferry vote · Yes."
+        ]
+      },
+      {
+        "id": "c1",
+        "title": "Tavi Quill · Current",
+        "paragraphs": [
+          "Member for West Pier since 1 January 2020. Ferry vote · Yes."
+        ]
+      },
+      {
+        "id": "c2",
+        "title": "Iri Cove · Current",
+        "paragraphs": [
+          "Member for East Bank since 1 January 2024. Ferry vote · Absent."
+        ]
+      }
+    ]
+  }
+}
