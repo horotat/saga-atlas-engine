@@ -2,6 +2,14 @@
 
 Keep a working inventory outside `world/`. For each moment, write down the edition, chapter or scene, participants, action, actor and recipient, and whether the reader sees the action or learns it as background. Retain the actual URL for web evidence. For a manuscript, use the draft identifier and scene heading. The published code and guide can carry the locator without exposing a private file path or transcript.
 
+## Choose the input format
+
+Check the world’s `build.json` first. For a Reader world, edit the JSON objects listed in `data`. Store stable IDs on scenes, use one-based eras for chapter references and record a character’s aliases under their canonical name. Keep the directory, optional place links and tab selection under `readerOptions`. Add sources and coverage notes in the guide in `config.json`.
+
+A Politics world uses separate configuration, event and optional member JSON. Preserve source identifiers across roll calls, distinguish party affiliation at the vote from current membership and record absences separately. Never infer private ties from public votes. Both extensions supply their own interface. See the [Reader example](https://github.com/horotat/saga-atlas-engine/tree/v0.6.0/extensions/reader/example) and [Politics example](https://github.com/horotat/saga-atlas-engine/tree/v0.6.0/extensions/politics/example).
+
+The following JavaScript examples describe the original script format. The same record ordering applies to JSON, which stores the relationship definitions as an array of pairs for Reader.
+
 ## Encode the cast
 
 Start from the initialized `world.js`. Give each person one canonical name in `AtlasWorld.nodes` and one group ID matching a defined group. Resolve common aliases to that name. The opening overview and search expose the whole cast. For a spoiler-limited edition, apply the cutoff to the shipped names, bios, stops and records, including which identities the reader already knows. Short original bios can explain affiliations that change. To enclose multiple groups within a school, house or faction, list their IDs in a `groupParents` entry. Each child can belong to one parent.

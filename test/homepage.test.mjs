@@ -21,6 +21,14 @@ test('homepage builds publish the standalone skill and commands for the availabl
   const html = await readFile(join(output, 'index.html'), 'utf8');
   assert.ok(html.includes('releases/download/v1.2.3/saga-atlas-engine-1.2.3.tgz'));
   assert.ok(html.includes('https://atlas.app.ali.mk/skills/build-saga-atlas/SKILL.md'));
+  assert.ok(html.includes('id="extensions"'));
+  for (const id of ['reader', 'politics']) {
+    assert.ok(html.includes('href="' + id + '/"'));
+    const demo = await readFile(join(output, id, 'index.html'), 'utf8');
+    assert.ok(demo.includes('src="' + id + '.js"'));
+    assert.ok(demo.includes('href="' + id + '.css"'));
+    assert.doesNotMatch(demo, /<!-- WORLD_/);
+  }
   const skill = 'build-saga-atlas';
   const archive = join(output, skill + '.zip');
   for (const name of ['SKILL.md', 'references/world-authoring.md', 'LICENSE']) {

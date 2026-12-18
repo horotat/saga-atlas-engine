@@ -1,0 +1,175 @@
+{
+  "title": "The Lantern Coast",
+  "setting": "the Lantern Coast",
+  "groupLabel": "Guild",
+  "groupPlural": "Guilds",
+  "allLabel": "All guilds",
+  "groups": [
+    {
+      "id": "lighthouse",
+      "name": "Lighthouse Keepers",
+      "short": "Keepers",
+      "color": "#b7a4ec",
+      "industry": "Navigation"
+    },
+    {
+      "id": "harbor",
+      "name": "Harbor Guild",
+      "short": "Harbor",
+      "color": "#92c9e8",
+      "industry": "Shipbuilding"
+    },
+    {
+      "id": "weather",
+      "name": "Weather Watch",
+      "short": "Watch",
+      "color": "#c3d596",
+      "industry": "Forecasting"
+    }
+  ],
+  "nodes": {
+    "Mira Vale": "lighthouse",
+    "Tomas Reed": "harbor",
+    "Edie Flint": "lighthouse",
+    "Sami West": "weather"
+  },
+  "bios": {
+    "Mira Vale": "Maintains the lantern that guides ships through the outer reef."
+  },
+  "chapters": [
+    {
+      "short": "All eras"
+    },
+    {
+      "short": "Low tide",
+      "number": 0,
+      "title": "Low Tide",
+      "desc": "A new lens arrives at Lantern Point."
+    },
+    {
+      "short": "The storm",
+      "number": 1,
+      "title": "The Storm",
+      "desc": "One fishing boat is still outside the reef."
+    }
+  ],
+  "stops": [
+    {
+      "era": 1,
+      "title": "A new lens",
+      "summary": "At Lantern Point, Edie teaches Mira how to align the new lens. Tomas helps lift it into the frame.",
+      "id": "new-lens",
+      "citation": "Ch. 1–2",
+      "sections": [
+        1,
+        2
+      ]
+    },
+    {
+      "era": 2,
+      "title": "A warning from shore",
+      "summary": "Sami spots a squall and warns Mira. She and Tomas swing the new light toward the Outer Reef.",
+      "id": "storm-warning",
+      "citation": "Ch. 1"
+    },
+    {
+      "era": 2,
+      "id": "homeward",
+      "citation": "Ch. 2",
+      "title": "Three flashes",
+      "summary": "Captain Nell Pike sees the signal from the Point. Mira and Tomas keep the beam steady until the boat reaches the harbor."
+    }
+  ],
+  "records": [
+    [
+      "Mira Vale",
+      "Tomas Reed",
+      "1",
+      "Works with",
+      1,
+      false
+    ],
+    [
+      "Edie Flint",
+      "Mira Vale",
+      "1",
+      "Trains",
+      1,
+      true
+    ],
+    [
+      "Sami West",
+      "Mira Vale",
+      "2",
+      "Warns",
+      2,
+      false
+    ],
+    [
+      "Mira Vale",
+      "Tomas Reed",
+      "2",
+      "Works with",
+      2,
+      false
+    ],
+    [
+      "Mira Vale",
+      "Tomas Reed",
+      "2",
+      "Works with",
+      3,
+      false
+    ]
+  ],
+  "aliases": {
+    "Mira Vale": [
+      "The Lantern Keeper"
+    ],
+    "Sami West": [
+      "West Wind"
+    ]
+  },
+  "rules": {
+    "categories": {
+      "work": [
+        "Collaboration",
+        "#9ad9ef"
+      ],
+      "warning": [
+        "Warning",
+        "#eac896"
+      ],
+      "training": [
+        "Mentorship",
+        "#c4b1f1"
+      ]
+    },
+    "definitions": [
+      [
+        "Works with",
+        {
+          "kind": "work",
+          "direction": "mutual",
+          "label": "work together"
+        }
+      ],
+      [
+        "Warns",
+        {
+          "kind": "warning",
+          "direction": "forward",
+          "label": "warns"
+        }
+      ],
+      [
+        "Trains",
+        {
+          "kind": "training",
+          "direction": "forward",
+          "label": "trains"
+        }
+      ]
+    ]
+  }
+}

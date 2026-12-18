@@ -1,0 +1,62 @@
+{
+  "readerOptions": {
+    "tabs": [
+      "Books",
+      "Names",
+      "Places",
+      "Paths"
+    ],
+    "start": "Edie Flint",
+    "end": "Sami West",
+    "note": "Full series · Includes spoilers",
+    "places": [
+      {
+        "name": "Lantern Point",
+        "region": "North shore",
+        "aliases": [
+          "the Point"
+        ],
+        "desc": "A lighthouse above the channel where fishing crews turn for home.",
+        "scenes": [
+          2
+        ]
+      },
+      {
+        "name": "Outer Reef",
+        "region": "Harbor approach",
+        "desc": "A line of rocks that disappears at high tide."
+      }
+    ],
+    "directory": [
+      {
+        "name": "The Lantern Keeper",
+        "refs": [
+          {
+            "era": 1,
+            "section": 2
+          }
+        ]
+      },
+      {
+        "name": "West Wind",
+        "person": "Sami West",
+        "refs": [
+          {
+            "era": 2,
+            "section": 1
+          }
+        ]
+      },
+      {
+        "name": "Captain Nell Pike",
+        "person": null,
+        "refs": [
+          {
+            "era": 2,
+            "section": 2
+          }
+        ]
+      }
+    ]
+  }
+}

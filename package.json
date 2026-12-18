@@ -1,7 +1,7 @@
 {
   "name": "saga-atlas-engine",
-  "version": "0.5.0",
-  "description": "Build an interactive atlas of characters, relationships and story moments as a static website.",
+  "version": "0.6.0",
+  "description": "Build static, interactive atlases of stories and political history from a world’s data and configuration.",
   "license": "MIT",
   "author": "Alireza M. Kamelabad",
   "homepage": "https://atlas.app.ali.mk/",

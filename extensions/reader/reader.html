@@ -1,0 +1,6 @@
+<component :is="atlas.readerComponent" :beat="currentBeat" :person="focus" :filtered="!!filterCount"
+  @pause="stop" @resize-map="render(true)"
+  @jump="i => { stop(); remember(); focus=null; group=null; edge=null; relationshipId=null; if(filterCount) clearFilters(); setTime(i); render(true) }"
+  @person="n => { if(filterCount) clearFilters(); goToStop(0); selectPerson(n) }"
+  @pair="link => { if(filterCount) clearFilters(); goToStop(0); openEdge(visiblePairs.get(JSON.stringify([link.first, link.last].sort()))) }">
+</component>

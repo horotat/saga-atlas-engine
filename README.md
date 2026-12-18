@@ -9,7 +9,7 @@ An interactive map for stories with characters, relationships, time, and groups 
 With Node.js 22 or later, build the original four-character example and serve it locally:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/horotat/saga-atlas-engine.git
+git clone --branch v0.6.0 https://github.com/horotat/saga-atlas-engine.git
 cd saga-atlas-engine
 node build.mjs
 python3 -m http.server 8000 --directory dist
@@ -22,7 +22,7 @@ Open [the local atlas](http://localhost:8000/), choose a moment on the timeline,
 From your own project directory, install the packaged CLI from GitHub Releases. The package includes the renderer and an editable example world.
 
 ```sh
-npm install --save-dev https://github.com/horotat/saga-atlas-engine/releases/download/v0.5.0/saga-atlas-engine-0.5.0.tgz
+npm install --save-dev https://github.com/horotat/saga-atlas-engine/releases/download/v0.6.0/saga-atlas-engine-0.6.0.tgz
 npx saga-atlas init ./world
 npx saga-atlas check ./world
 npx saga-atlas ./world ./dist
@@ -32,6 +32,21 @@ Edit the files in `world/` and rerun the last command to rebuild. Publish the co
 
 To build in CI, commit your package manifest and lockfile, then run `npm ci` and `npx saga-atlas ./world ./dist`. Installing from the public release requires no engine access token. To try the latest development code, clone the default branch and run its `build.mjs` directly.
 
+## Optional extensions
+
+Install the CLI as above. Pick a starter and give it a new directory. Each of these commands creates only JSON files.
+
+| Starter | What readers can explore | Example |
+| --- | --- | --- |
+| `npx saga-atlas init --reader ./novels` | Chapters, aliases, names outside the map, places, scene links and shortest paths through cited relationships | [Lantern Coast Reader](https://atlas.app.ali.mk/reader/) · [Reader guide](extensions/reader/) |
+| `npx saga-atlas init --politics ./assembly` | Elections, coalition seat totals, government changes, members, roll calls, sources and dated connections | [Island Assembly](https://atlas.app.ali.mk/politics/) · [Politics guide](extensions/politics/) |
+
+Run `npx saga-atlas check ./novels` and `npx saga-atlas ./novels ./dist` for the first example. Substitute `./assembly` for the second. Publish only the generated output. Keep your data and configuration in your own repository. The CLI supplies the browser, styles and extension code at build time.
+
+The [Wheel of Time atlas](https://atlas.ali.mk/wheel-of-time/) uses the Reader. To try the same tools with a smaller cast, open the Reader demo, look up West Wind and follow the link to the storm warning. In the Island Assembly demo, compare the two elections and check each member’s vote on the evening ferry.
+
+The manifest selects the interface through `"extensions": ["reader"]` or `"extensions": ["politics"]`. The Reader starter combines objects from the files listed under `data`. Each top-level field appears once. Its `rules.definitions` contains pairs of phrase and definition. The separate `config` names a JSON file for metadata, colors, artwork and reading notes. The Politics starter uses its own election, member and configuration files. The engine bundles only enabled extensions.
+
 ## Build with AI
 
 Give your assistant the story title, edition and spoiler limit, then share the [atlas-building instructions](https://atlas.app.ali.mk/skills/build-saga-atlas/SKILL.md). The assistant can research the cast, link each relationship to a story moment, check the world and run a local preview. Include the hosting destination if you want it to publish the atlas.
@@ -40,7 +55,7 @@ For assistants that support skill folders, unpack the [portable skill](https://a
 
 ## Build a different world
 
-Run `node build.mjs /path/to/world /path/to/empty/output`. Use the example as a starting point. Each world contains:
+Run `node build.mjs /path/to/world /path/to/empty/output`. Use the example as a starting point. The original script-based format remains available. Its files include the following.
 
 - `world.js` defining `window.AtlasWorld`. Define the title, setting, group names, era labels, moments, characters, and relationships. Group IDs may be strings or numbers. Character names must be unique. Group records may provide an emblem path, subtitle, and compact label. Supply optional bios, portraits, canvas fonts and palette, and preferred group layout rows.
 - Relationship rules in `window.AtlasRules`, including category names and colors, phrase definitions, and optional evidence weights. Directions are `forward`, `reverse`, and `mutual`.

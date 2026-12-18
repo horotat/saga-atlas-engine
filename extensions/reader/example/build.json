@@ -1,0 +1,10 @@
+{
+  "extensions": [
+    "reader"
+  ],
+  "config": "config.json",
+  "data": [
+    "world.json",
+    "index.json"
+  ]
+}

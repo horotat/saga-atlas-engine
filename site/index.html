@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#e9f1ef">
-  <meta name="description" content="Build an interactive character atlas from a story's people, relationships, and timeline. Explore the Lantern Coast demo and build your own world.">
+  <meta name="description" content="Build an interactive atlas from people, relationships and events. Try the Reader and Politics extensions with two sample worlds.">
   <link rel="canonical" href="https://atlas.app.ali.mk/">
   <link rel="stylesheet" href="style.css">
   <script src="homepage.js" defer></script>
-  <title>Saga Atlas Engine · Interactive maps for stories</title>
+  <title>Saga Atlas Engine · Interactive maps for stories and politics</title>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="mast">
     <a class="wordmark" href="./"><span class="compass" aria-hidden="true"></span>Saga Atlas Engine</a>
-    <nav aria-label="Project"><a href="#build">Build an atlas</a><a href="#contribute">Contribute</a><a href="https://github.com/horotat/saga-atlas-engine">GitHub</a></nav>
+    <nav aria-label="Project"><a href="#build">Build an atlas</a><a href="#extensions">Extensions</a><a href="#contribute">Contribute</a><a href="https://github.com/horotat/saga-atlas-engine">GitHub</a></nav>
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="title">
       <div class="intro">
         <h1 id="title">An atlas for <br>your story.</h1>
-        <p>Who knows whom, and when? Saga Atlas Engine turns a cast of characters and their shared history into a map your readers can explore.</p>
+        <p>Who knew whom, and when? Map a cast of characters or a parliament. Follow their connections back to the scenes, votes and events that shaped them.</p>
         <div class="actions"><a class="button" href="#build">Build your first atlas</a><a href="https://atlas.ali.mk/panem/">Explore Panem</a></div>
       </div>
       <figure class="specimen">
@@ -28,8 +28,29 @@
         <iframe src="lantern-coast/" title="Interactive Lantern Coast character map" allowfullscreen></iframe>
       </figure>
     </section>
+    <section class="build extensions" id="extensions" aria-labelledby="extensions-title">
+      <div class="section-title">
+        <h2 id="extensions-title">Extensions</h2>
+        <p>Start with a story or a parliament. Edit the JSON files to supply your records, sources and design choices. The engine builds the interface.</p>
+        <a href="https://github.com/horotat/saga-atlas-engine#optional-extensions">Set up an extension</a>
+      </div>
+      <div class="extension-list">
+        <article>
+          <h3>Reader</h3>
+          <p>Follow a character across books, find a place, or share a link to one scene. Search by an alias and trace the shortest path between two people, with a chapter behind each step.</p>
+          <p>In the Lantern Coast, try looking up <strong>West Wind</strong> under Names. Then open Paths to see who connects Edie and Sami.</p>
+          <div class="actions"><a class="button" href="reader/">Try Reader ↗</a><a href="https://github.com/horotat/saga-atlas-engine/tree/main/extensions/reader">Reader guide</a><a href="https://atlas.ali.mk/wheel-of-time/">The Wheel of Time</a></div>
+        </article>
+        <article>
+          <h3>Politics</h3>
+          <p>Compare election results, count seats for a coalition and follow cabinet changes. Open a roll call to see individual votes or trace a path through dated public records.</p>
+          <p>In the fictional Island Assembly, compare the two elections. Check who backed the <strong>evening ferry</strong> and follow a member’s voting record.</p>
+          <div class="actions"><a class="button" href="politics/">Try Politics ↗</a><a href="https://github.com/horotat/saga-atlas-engine/tree/main/extensions/politics">Politics guide</a><a href="https://atlas.ali.mk/swedish-politics/">Swedish Politics</a></div>
+        </article>
+      </div>
+    </section>
     <section class="build" id="build" aria-labelledby="build-title">
-      <div class="section-title"><h2 id="build-title">Build an atlas</h2><p>Write the world yourself or ask an AI assistant to help research your story and turn it into a map.</p><p class="release">@@RELEASE_LINK@@</p></div>
+      <div class="section-title"><h2 id="build-title">Build an atlas</h2><p>Choose an extension for a JSON project, start with the script example, or ask an AI assistant to help research your atlas.</p><p class="release">@@RELEASE_LINK@@</p></div>
       <div class="steps">
         <nav class="build-methods" aria-label="Build method">
           <a id="cli-method" href="#command-line">Command line</a>
@@ -40,7 +61,12 @@
         <p>With Node.js 22 or later, build the Lantern Coast, a four-character story told in two moments.</p>
         @@EXAMPLE_BLOCK@@
         <p>Serve the generated <code>dist/</code> folder with a static web server. The finished atlas runs entirely in the browser.</p>
-        <h3>Give it your own world</h3>
+        <h3>Start with JSON</h3>
+        <p>After cloning the engine, pick a starter. Each command creates a new folder for your data and configuration.</p>
+        @@READER_BLOCK@@
+        @@POLITICS_BLOCK@@
+        <p>Run <code>node bin/saga-atlas.mjs check novels</code> and <code>node build.mjs novels dist/novels</code>. For Politics, replace <code>novels</code> with <code>assembly</code>.</p>
+        <h3>Start with a script</h3>
         @@WORLD_BLOCK@@
         <p>Edit <code>my-world/world.js</code> to name the cast, place each person in a group, and describe who did what at each story moment. Set colors and type in <code>theme.css</code>, then rebuild and publish <code>my-atlas/</code>.</p>
         @@PACKAGE_GUIDE@@

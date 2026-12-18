@@ -1,0 +1,19 @@
+{
+  "title": "The Lantern Coast · Reader",
+  "description": "An example atlas with a prequel, two locations and one witness beyond the map.",
+  "colors": {
+    "background": "#0a1720",
+    "surface": "#132b35",
+    "accent": "#8ee1d3",
+    "highlight": "#ffda96"
+  },
+  "guide": [
+    {
+      "heading": "A night on the coast",
+      "paragraphs": [
+        "Search for West Wind under Names or look up the Outer Reef under Places. In Paths, follow the two links between Edie and Sami to find the moments that connect them.",
+        "All places, people and events in this example are fictional."
+      ]
+    }
+  ]
+}

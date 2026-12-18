@@ -50,6 +50,8 @@ await writeFile(join(output, 'index.html'), template
   .replace('@@PACKAGE_GUIDE@@', packageGuide)
   .replace('@@EXAMPLE_BLOCK@@', exampleBlock)
   .replace('@@WORLD_BLOCK@@', worldBlock)
+  .replace('@@READER_BLOCK@@', codeBlock('Reader starter', 'node bin/saga-atlas.mjs init --reader novels'))
+  .replace('@@POLITICS_BLOCK@@', codeBlock('Politics starter', 'node bin/saga-atlas.mjs init --politics assembly'))
   .replace('@@PROMPT_BLOCK@@', codeBlock('atlas starter prompt', prompt, true)));
 await copyFile(join(root, 'site/style.css'), join(output, 'style.css'));
 await copyFile(join(root, 'site/homepage.js'), join(output, 'homepage.js'));
@@ -62,3 +64,8 @@ const skillFiles = ['LICENSE', ...await readdir(sourceSkill, {recursive: true})]
 const archive = execFileSync('zip', ['-q', '-X', '-', ...skillFiles.map(name => join('build-saga-atlas', name))], {cwd: skills});
 await writeFile(join(output, 'build-saga-atlas.zip'), archive);
 execFileSync(process.execPath, [join(root, 'build.mjs'), join(root, 'example'), join(output, 'lantern-coast')], { stdio: 'inherit' });
+
+// Publish the same data-only starter worlds that ship in the CLI archive.
+for (const id of ['reader', 'politics']) {
+  execFileSync(process.execPath, [join(root, 'build.mjs'), join(root, 'extensions', id, 'example'), join(output, id)], {stdio: 'inherit'});
+}
