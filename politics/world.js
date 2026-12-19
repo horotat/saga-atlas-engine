@@ -1,0 +1,2 @@
+Object.assign(window.AtlasWorld,JSON.parse("{\"title\":\"Island Assembly\",\"setting\":\"the fictional Island Assembly\",\"groupLabel\":\"group\",\"groupPlural\":\"Groups\",\"allLabel\":\"All terms\",\"chapters\":[{\"short\":\"Both terms\"},{\"short\":\"2020\"},{\"short\":\"2024\"}]}"));
+window.AtlasWorld.politics = {...JSON.parse("{\"partyIds\":[\"A\",\"B\",\"C\"],\"institutionGroupIds\":[\"house\"],\"assembly\":\"Island Assembly\",\"locale\":\"en\",\"pathDefaults\":[\"Nera Venn\",\"Ivo Kest\"]}"),...window.AtlasWorld.politics};
