@@ -53,6 +53,7 @@ await writeFile(join(output, 'index.html'), template
   .replace('@@READER_BLOCK@@', codeBlock('Reader starter', 'node bin/saga-atlas.mjs init --reader novels'))
   .replace('@@POLITICS_BLOCK@@', codeBlock('Politics starter', 'node bin/saga-atlas.mjs init --politics assembly'))
   .replace('@@PROMPT_BLOCK@@', codeBlock('atlas starter prompt', prompt, true)));
+await copyFile(join(root, 'src/saga-atlas-engine.svg'), join(output, 'saga-atlas-engine.svg'));
 await copyFile(join(root, 'site/style.css'), join(output, 'style.css'));
 await copyFile(join(root, 'site/homepage.js'), join(output, 'homepage.js'));
 const skills = join(output, 'skills');

@@ -1,4 +1,4 @@
-# Saga Atlas Engine
+# <img src="src/saga-atlas-engine.svg" width="56" height="56" align="absmiddle" alt=""> Saga Atlas Engine
 
 An interactive map for stories with characters, relationships, time, and groups such as factions, houses, or districts. The browser renders the graph, timeline, animated relationship paths, search, and filters from an independently maintained world.
 

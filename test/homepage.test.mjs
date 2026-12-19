@@ -22,6 +22,10 @@ test('homepage builds publish the standalone skill and commands for the availabl
   assert.ok(html.includes('releases/download/v1.2.3/saga-atlas-engine-1.2.3.tgz'));
   assert.ok(html.includes('https://atlas.app.ali.mk/skills/build-saga-atlas/SKILL.md'));
   assert.ok(html.includes('id="extensions"'));
+  assert.ok(html.includes('rel="icon" type="image/svg+xml" href="saga-atlas-engine.svg"'));
+  assert.ok(html.includes('<img src="saga-atlas-engine.svg"'));
+  assert.deepEqual(await readFile(join(output, 'saga-atlas-engine.svg')),
+    await readFile(join(root, 'src', 'saga-atlas-engine.svg')));
   for (const id of ['reader', 'politics']) {
     assert.ok(html.includes('href="' + id + '/"'));
     const demo = await readFile(join(output, id, 'index.html'), 'utf8');
